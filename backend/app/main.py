@@ -26,9 +26,15 @@ def create_application(settings: Settings | None = None) -> FastAPI:
         container = Container(settings=resolved_settings)
         application.state.container = container
         await container.startup()
+        # Start background event consumers if configured
+        if resolved_settings.startup_connect_external:
+            await container.event_bus.start_consuming()
         try:
             yield
         finally:
+            # Stop background event consumers if configured
+            if resolved_settings.startup_connect_external:
+                await container.event_bus.stop_consuming()
             await container.shutdown()
 
     application = FastAPI(
@@ -45,6 +51,10 @@ def create_application(settings: Settings | None = None) -> FastAPI:
     )
     register_exception_handlers(application, resolved_settings)
     application.include_router(api_v1_router, prefix=resolved_settings.api_v1_prefix)
+
+    # Register WebSocket router
+    from backend.app.modules.market_data.websocket.market_ws import router as market_ws_router
+    application.include_router(market_ws_router)
 
     if resolved_settings.otel_enabled:
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor

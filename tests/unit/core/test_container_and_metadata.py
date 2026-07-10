@@ -14,6 +14,8 @@ from backend.app.core.events.repositories import (
 from backend.app.core.state_machine.machine import StateMachine
 from backend.app.core.state_machine.recovery import StateRecoveryService
 from backend.app.core.state_machine.repository import StateRepository
+from backend.app.modules.constitution.services.audit_service import ConstitutionAuditService
+from backend.app.modules.constitution.services.constitution_engine import ConstitutionEngine
 
 
 async def test_container_startup_connects_external_managers(
@@ -88,6 +90,8 @@ def test_container_provides_event_bus_and_state_machine_dependencies() -> None:
     assert isinstance(container.state_repository, StateRepository)
     assert isinstance(container.state_machine, StateMachine)
     assert isinstance(container.state_recovery_service, StateRecoveryService)
+    assert isinstance(container.constitution_engine, ConstitutionEngine)
+    assert isinstance(container.constitution_audit_service, ConstitutionAuditService)
 
 
 def test_current_event_metadata_uses_correlation_id(monkeypatch: pytest.MonkeyPatch) -> None:

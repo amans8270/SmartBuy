@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     state_order_execution_timeout_seconds: float = Field(default=30.0, gt=0)
     state_position_exit_timeout_seconds: float = Field(default=30.0, gt=0)
 
+    # Constitution
+    constitution_account_mode: str = "PAPER"
+
     @field_validator("api_v1_prefix")
     @classmethod
     def validate_api_prefix(cls, value: str) -> str:

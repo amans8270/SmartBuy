@@ -87,6 +87,8 @@ class StateRepository:
 
 
 def _transition_from_record(record: StateTransitionRecord) -> StateTransition:
+    if record.previous_state is None:
+        raise ValueError("State transition record is missing previous_state")
     return StateTransition(
         transition_id=record.transition_id,
         workflow_id=record.workflow_id,

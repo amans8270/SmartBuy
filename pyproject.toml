@@ -44,7 +44,7 @@ include = ["backend*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-testpaths = ["tests"]
+testpaths = ["tests", "backend/app/modules"]
 pythonpath = ["."]
 addopts = "--cov=backend.app --cov-report=term-missing --cov-fail-under=90"
 

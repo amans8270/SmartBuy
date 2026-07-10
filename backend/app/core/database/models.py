@@ -1,10 +1,10 @@
 """Infrastructure database models for the event system."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, Index, Integer, String, Text, Uuid, func
+from sqlalchemy import Date, DateTime, Float, Index, Integer, String, Text, UniqueConstraint, Uuid, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -141,4 +141,116 @@ class DeadLetterQueueRecord(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
+    )
+
+
+class CandleRecord(Base):
+    """OHLCV market candle."""
+
+    __tablename__ = "candles"
+    __table_args__ = (
+        UniqueConstraint("symbol", "timeframe", "timestamp", name="uq_candles_symbol_tf_ts"),
+        Index("ix_candles_symbol_timeframe_timestamp", "symbol", "timeframe", "timestamp"),
+    )
+
+    candle_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    open: Mapped[float] = mapped_column(Float, nullable=False)
+    high: Mapped[float] = mapped_column(Float, nullable=False)
+    low: Mapped[float] = mapped_column(Float, nullable=False)
+    close: Mapped[float] = mapped_column(Float, nullable=False)
+    volume: Mapped[int] = mapped_column(Integer, nullable=False)
+    oi: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        server_default=func.now(),
+    )
+
+
+class TickRecord(Base):
+    """Append-only market tick."""
+
+    __tablename__ = "ticks"
+    __table_args__ = (
+        Index("ix_ticks_symbol_timestamp", "symbol", "timestamp"),
+        {"postgresql_partition_by": "RANGE (timestamp)"},
+    )
+
+    tick_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    price: Mapped[float] = mapped_column(Float, nullable=False)
+    volume: Mapped[int] = mapped_column(Integer, nullable=False)
+    oi: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        primary_key=True,
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        server_default=func.now(),
+    )
+
+
+class OptionChainRecord(Base):
+    """Option-chain snapshot."""
+
+    __tablename__ = "option_chains"
+    __table_args__ = (
+        Index("ix_option_chains_symbol_snapshot", "symbol", "snapshot_timestamp"),
+    )
+
+    option_chain_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    snapshot_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        server_default=func.now(),
+    )
+
+
+class MarketSessionRecord(Base):
+    """Stored market session state."""
+
+    __tablename__ = "market_sessions"
+
+    session_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    open_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    close_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        server_default=func.now(),
+    )
+
+
+class MarketRegimeRecord(Base):
+    """Market regime history."""
+
+    __tablename__ = "market_regimes"
+    __table_args__ = (
+        Index("ix_market_regimes_symbol_timeframe_timestamp", "symbol", "timeframe", "timestamp"),
+    )
+
+    regime_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    regime: Mapped[str] = mapped_column(String(64), nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    metadata_: Mapped[dict[str, Any]] = mapped_column(
+        "metadata",
+        JSONB,
+        nullable=False,
+        default=dict,
     )
