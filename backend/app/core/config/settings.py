@@ -1,0 +1,69 @@
+"""Pydantic settings for the SmartBuy backend."""
+
+from functools import lru_cache
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from backend.app.core.config.environment import Environment
+
+
+class Settings(BaseSettings):
+    """Strongly typed runtime settings."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="SMARTBUY_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "SmartBuy"
+    app_version: str = "0.1.0"
+    environment: Environment = Environment.LOCAL
+    debug: bool = False
+    api_v1_prefix: str = "/api/v1"
+    startup_connect_external: bool = False
+
+    database_url: str = "postgresql+asyncpg://smartbuy:smartbuy@postgres:5432/smartbuy"
+    database_pool_size: int = Field(default=10, ge=1)
+    database_max_overflow: int = Field(default=20, ge=0)
+
+    redis_url: str = "redis://redis:6379/0"
+    rabbitmq_url: str = "amqp://smartbuy:smartbuy@rabbitmq:5672/"
+    rabbitmq_exchange_name: str = "smartbuy.events"
+    rabbitmq_exchange_type: str = "topic"
+
+    log_level: str = "INFO"
+    service_name: str = "smartbuy-backend"
+    prometheus_namespace: str = "smartbuy"
+    otel_enabled: bool = False
+    otel_exporter_otlp_endpoint: str = "http://otel-collector:4317"
+
+    request_id_header: str = "X-Request-ID"
+    correlation_id_header: str = "X-Correlation-ID"
+    health_check_timeout_seconds: float = Field(default=3.0, gt=0)
+
+    @field_validator("api_v1_prefix")
+    @classmethod
+    def validate_api_prefix(cls, value: str) -> str:
+        """Ensure API prefixes are absolute paths."""
+
+        if not value.startswith("/"):
+            raise ValueError("api_v1_prefix must start with '/'")
+        return value.rstrip("/") or "/"
+
+    @field_validator("log_level")
+    @classmethod
+    def normalize_log_level(cls, value: str) -> str:
+        """Normalize logging level names."""
+
+        return value.upper()
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached settings for the current process."""
+
+    return Settings()

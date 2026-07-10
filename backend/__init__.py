@@ -1,0 +1,1 @@
+"""SmartBuy backend package."""

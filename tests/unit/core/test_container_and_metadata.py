@@ -1,0 +1,83 @@
+"""Container and event metadata tests."""
+
+import pytest
+from backend.app.core.config.environment import Environment
+from backend.app.core.config.settings import Settings
+from backend.app.core.dependency_injection.container import Container, get_container
+from backend.app.core.events import metadata
+
+
+async def test_container_startup_connects_external_managers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = Settings(environment=Environment.TEST, startup_connect_external=True)
+    container = Container(settings)
+    calls: list[str] = []
+
+    async def database_connect() -> None:
+        calls.append("database")
+
+    async def redis_connect() -> None:
+        calls.append("redis")
+
+    async def rabbitmq_connect() -> None:
+        calls.append("rabbitmq")
+
+    monkeypatch.setattr(container.database_manager, "connect", database_connect)
+    monkeypatch.setattr(container.redis_manager, "connect", redis_connect)
+    monkeypatch.setattr(container.rabbitmq_manager, "connect", rabbitmq_connect)
+
+    await container.startup()
+
+    assert calls == ["database", "redis", "rabbitmq"]
+
+
+async def test_container_shutdown_closes_managers(monkeypatch: pytest.MonkeyPatch) -> None:
+    container = Container(Settings(environment=Environment.TEST))
+    calls: list[str] = []
+
+    async def database_close() -> None:
+        calls.append("database")
+
+    async def redis_close() -> None:
+        calls.append("redis")
+
+    async def rabbitmq_close() -> None:
+        calls.append("rabbitmq")
+
+    monkeypatch.setattr(container.database_manager, "close", database_close)
+    monkeypatch.setattr(container.redis_manager, "close", redis_close)
+    monkeypatch.setattr(container.rabbitmq_manager, "close", rabbitmq_close)
+
+    await container.shutdown()
+
+    assert calls == ["rabbitmq", "redis", "database"]
+    assert container.uptime_seconds >= 0
+
+
+def test_get_container_raises_when_missing() -> None:
+    class AppState:
+        container = None
+
+    class App:
+        state = AppState()
+
+    class Request:
+        app = App()
+
+    with pytest.raises(RuntimeError):
+        get_container(Request())  # type: ignore[arg-type]
+
+
+def test_current_event_metadata_uses_correlation_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(metadata, "get_correlation_id", lambda: "corr-1")
+
+    assert metadata.current_event_metadata() == {"correlation_id": "corr-1"}
+
+
+def test_current_event_metadata_returns_empty_without_correlation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(metadata, "get_correlation_id", lambda: None)
+
+    assert metadata.current_event_metadata() == {}
