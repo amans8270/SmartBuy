@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package com.upstox.marketdatafeeder.rpc.proto;
+
+enum Type {
+  initial_feed = 0;
+  live_feed = 1;
+}
+
+message Quote {
+  int64 quantity = 1;
+  double price = 2;
+}
+
+message LTP {
+  double ltp = 1;
+  double close = 2;
+}
+
+message Full {
+  double ltp = 1;
+  double close = 2;
+  double open = 3;
+  double high = 4;
+  double low = 5;
+  int64 volume = 6;
+  repeated Quote bid = 7;
+  repeated Quote ask = 8;
+}
+
+message Feed {
+  LTP ltp = 1;
+  Full full = 2;
+}
+
+message FeedResponse {
+  Type type = 1;
+  map<string, Feed> feeds = 2;
+}

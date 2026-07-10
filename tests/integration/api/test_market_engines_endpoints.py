@@ -39,6 +39,7 @@ def test_market_data_endpoints(app: FastAPI) -> None:
         )
         container.market_data_service.get_latest_candle = AsyncMock(return_value=candle)
         container.candle_repository.get_history = AsyncMock(return_value=[candle])
+        container.persistence_service.get_candles = AsyncMock(return_value=[candle])
 
         # Mock Option Chain Repository
         chain = OptionChainData(
@@ -53,7 +54,11 @@ def test_market_data_endpoints(app: FastAPI) -> None:
             atm_strike=24000.0,
         )
         container.market_data_service.get_option_chain = AsyncMock(return_value=chain)
+        container.cache_manager.get_latest_option_chain = AsyncMock(return_value=chain)
+        container.persistence_service.get_latest_option_chain = AsyncMock(return_value=chain)
         container.market_data_service.get_live_price = AsyncMock(return_value=24500.0)
+        container.cache_manager.get_market_status = AsyncMock(return_value="OPEN")
+        container.market_data_service.get_market_status = MagicMock(return_value="OPEN")
 
         # 1. Get candles
         res = client.get("/api/v1/market/candles/NIFTY/1M")

@@ -254,6 +254,7 @@ class TradingRulesValidator(BaseRuleValidator):
         )
 
 
+# CONNECTION POINT: Instead of hardcoded windows, this should call settings_service.get_trading_settings().allowed_windows
 def _is_within_trading_window(current_time: time) -> bool:
     return (
         time(hour=9, minute=25) <= current_time <= time(hour=10)

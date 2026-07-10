@@ -1,28 +1,27 @@
-"""Indicator Engine domain entities."""
+"""Re-exports domain entities from the schemas directory for backwards compatibility."""
 
-from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from backend.app.modules.indicator_engine.schemas.entities import (
+    IndicatorValue,
+    IndicatorSet,
+    TrendIndicators,
+    MomentumIndicators,
+    VolumeIndicators,
+    VolatilityIndicators,
+    OptionIndicators,
+    GreeksData,
+    LiquidityIndicators,
+    MarketQuality,
+)
 
-
-class IndicatorValue(BaseModel):
-    """A calculated technical indicator value at a point in time."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    name: str = Field(min_length=1)
-    value: float
-    timestamp: datetime
-    symbol: str = Field(min_length=1)
-    timeframe: str = Field(min_length=1)
-    metadata: dict[str, str | float | int | bool] = Field(default_factory=dict)
-
-
-class IndicatorSet(BaseModel):
-    """A collection of indicators for a symbol and timeframe at a specific bar."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    symbol: str = Field(min_length=1)
-    timeframe: str = Field(min_length=1)
-    timestamp: datetime
-    indicators: dict[str, IndicatorValue]
+__all__ = [
+    "IndicatorValue",
+    "IndicatorSet",
+    "TrendIndicators",
+    "MomentumIndicators",
+    "VolumeIndicators",
+    "VolatilityIndicators",
+    "OptionIndicators",
+    "GreeksData",
+    "LiquidityIndicators",
+    "MarketQuality",
+]

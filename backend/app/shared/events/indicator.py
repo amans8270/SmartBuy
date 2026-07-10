@@ -80,6 +80,9 @@ class IndicatorsCalculatedPayload(BaseModel):
     symbol: str
     indicators: list[str]
     timestamp: str
+    indicator_set: dict[str, float] = Field(default_factory=dict)
+    regime: str = ""
+    previous_indicators: dict[str, float] = Field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -198,6 +201,9 @@ class IndicatorsCalculated(DomainEvent):
     symbol: str
     indicators: list[str]
     timestamp: str
+    indicator_set: dict[str, float] = Field(default_factory=dict)
+    regime: str = ""
+    previous_indicators: dict[str, float] = Field(default_factory=dict)
 
     event_name: str = Field(default="IndicatorsCalculated")
     source_module: str = Field(default=_SOURCE_MODULE)
@@ -209,3 +215,74 @@ class IndicatorsCalculated(DomainEvent):
             **{k: values[k] for k in IndicatorsCalculatedPayload.model_fields if k in values},
         ).model_dump()
         return values
+
+
+class GreeksCalculatedPayload(BaseModel):
+    """Payload for GreeksCalculated."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    symbol: str
+    greeks: list[dict[str, Any]]
+    timestamp: str
+
+
+class GreeksCalculated(DomainEvent):
+    """Emitted when options Greeks are calculated."""
+
+    symbol: str
+    greeks: list[dict[str, Any]]
+    timestamp: str
+
+    event_name: str = Field(default="GreeksCalculated")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = GreeksCalculatedPayload(
+            **{k: values[k] for k in GreeksCalculatedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class MarketQualityUpdatedPayload(BaseModel):
+    """Payload for MarketQualityUpdated."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    symbol: str
+    timeframe: str
+    trend_strength: float
+    momentum_strength: float
+    volatility_score: float
+    liquidity_score: float
+    participation_score: float
+    market_quality_score: float
+    timestamp: str
+
+
+class MarketQualityUpdated(DomainEvent):
+    """Emitted when Market Quality metrics are updated."""
+
+    symbol: str
+    timeframe: str
+    trend_strength: float
+    momentum_strength: float
+    volatility_score: float
+    liquidity_score: float
+    participation_score: float
+    market_quality_score: float
+    timestamp: str
+
+    event_name: str = Field(default="MarketQualityUpdated")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = MarketQualityUpdatedPayload(
+            **{k: values[k] for k in MarketQualityUpdatedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+

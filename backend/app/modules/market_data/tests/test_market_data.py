@@ -110,14 +110,24 @@ async def test_option_chain_repository(fake_db: tuple) -> None:
 
 
 async def test_tick_processor() -> None:
-    tick_repo = MagicMock()
-    tick_repo.save = AsyncMock()
+    validator = MagicMock()
+    persistence = MagicMock()
+    persistence.save_tick = AsyncMock(return_value="fake-tick-id")
+    cache = MagicMock()
+    cache.set_latest_tick = AsyncMock()
+    publisher = MagicMock()
+    publisher.publish_tick_processed = AsyncMock()
+    publisher.publish_tick_stored = AsyncMock()
     candle_builder = MagicMock()
     candle_builder.process_tick = AsyncMock()
-    publisher = MagicMock()
-    publisher.publish = AsyncMock()
 
-    proc = TickProcessor(tick_repo, candle_builder, publisher)
+    proc = TickProcessor(
+        validator=validator,
+        persistence_service=persistence,
+        cache_manager=cache,
+        publisher=publisher,
+        candle_builder=candle_builder,
+    )
     tick = Tick(
         symbol="NIFTY",
         price=24500.0,
@@ -126,18 +136,26 @@ async def test_tick_processor() -> None:
     )
 
     await proc.process_tick(tick)
-    assert tick_repo.save.called
-    assert publisher.publish.called
+    assert persistence.save_tick.called
+    assert cache.set_latest_tick.called
+    assert publisher.publish_tick_processed.called
+    assert publisher.publish_tick_stored.called
     assert candle_builder.process_tick.called
 
 
 async def test_option_chain_processor() -> None:
-    repo = MagicMock()
-    repo.save = AsyncMock()
+    persistence = MagicMock()
+    persistence.save_option_chain = AsyncMock()
+    cache = MagicMock()
+    cache.set_latest_option_chain = AsyncMock()
     publisher = MagicMock()
-    publisher.publish = AsyncMock()
+    publisher.publish_option_chain_updated = AsyncMock()
 
-    proc = OptionChainProcessor(repo, publisher)
+    proc = OptionChainProcessor(
+        persistence_service=persistence,
+        cache_manager=cache,
+        publisher=publisher,
+    )
     calls = [
         {"strike": 24000.0, "ce_price": 120.0, "ce_oi": 500, "ce_volume": 100, "iv": 0.15}
     ]
@@ -156,8 +174,9 @@ async def test_option_chain_processor() -> None:
 
     assert res.pcr == 1.2
     assert res.calls[0].delta is not None
-    assert repo.save.called
-    assert publisher.publish.called
+    assert persistence.save_option_chain.called
+    assert cache.set_latest_option_chain.called
+    assert publisher.publish_option_chain_updated.called
 
 
 async def test_market_session_service(fake_db: tuple) -> None:
@@ -197,12 +216,20 @@ async def test_mock_feed() -> None:
 
     assert tick_cb.called
 async def test_candle_builder() -> None:
-    candle_repo = MagicMock()
-    candle_repo.save = AsyncMock()
+    persistence = MagicMock()
+    persistence.save_candle = AsyncMock()
+    cache = MagicMock()
+    cache.set_latest_candle = AsyncMock()
     publisher = MagicMock()
-    publisher.publish = AsyncMock()
+    publisher.publish_candle_started = AsyncMock()
+    publisher.publish_candle_updated = AsyncMock()
+    publisher.publish_candle_closed = AsyncMock()
 
-    builder = CandleBuilder(candle_repo, publisher)
+    builder = CandleBuilder(
+        persistence_service=persistence,
+        cache_manager=cache,
+        publisher=publisher,
+    )
     t1 = Tick(symbol="NIFTY", price=24500.0, volume=100, timestamp=datetime(2026, 7, 10, 9, 30, 0, tzinfo=UTC))
     t2 = Tick(symbol="NIFTY", price=24600.0, volume=200, timestamp=datetime(2026, 7, 10, 9, 30, 30, tzinfo=UTC))
     t3 = Tick(symbol="NIFTY", price=24550.0, volume=300, timestamp=datetime(2026, 7, 10, 9, 31, 0, tzinfo=UTC))
@@ -214,8 +241,9 @@ async def test_candle_builder() -> None:
     assert builder.get_active_candle("NIFTY", "1M").low == 24500.0
 
     await builder.process_tick(t3)
-    assert candle_repo.save.called
-    assert publisher.publish.called
+    assert persistence.save_candle.called
+    assert publisher.publish_candle_closed.called
+    assert publisher.publish_candle_started.called
 
 
 async def test_market_data_service() -> None:

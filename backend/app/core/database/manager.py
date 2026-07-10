@@ -31,12 +31,18 @@ class DatabaseManager:
         """Return a lazily initialized async SQLAlchemy engine."""
 
         if self._engine is None:
-            self._engine = create_async_engine(
-                self._settings.database_url,
-                pool_pre_ping=True,
-                pool_size=self._settings.database_pool_size,
-                max_overflow=self._settings.database_max_overflow,
-            )
+            if "sqlite" in self._settings.database_url:
+                self._engine = create_async_engine(
+                    self._settings.database_url,
+                    pool_pre_ping=True,
+                )
+            else:
+                self._engine = create_async_engine(
+                    self._settings.database_url,
+                    pool_pre_ping=True,
+                    pool_size=self._settings.database_pool_size,
+                    max_overflow=self._settings.database_max_overflow,
+                )
         return self._engine
 
     @property

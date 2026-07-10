@@ -2,40 +2,39 @@
 
 from datetime import date, datetime, timezone
 import math
-from uuid import uuid4
+from typing import Any
 import structlog
-
-from backend.app.core.events.publisher import EventPublisher
-from backend.app.modules.market_data.domain.entities import OptionChainData, OptionData
-from backend.app.modules.market_data.repositories.option_chain_repository import (
-    OptionChainRepository,
-)
-from backend.app.shared.events.market import OptionChainUpdated
+from backend.app.modules.market_data.domain.entities import OptionChain, OptionData
+from backend.app.modules.market_data.storage.persistence_service import PersistenceService
+from backend.app.modules.market_data.cache.cache_manager import CacheManager
+from backend.app.modules.market_data.publishers.market_publisher import MarketPublisher
 
 logger = structlog.get_logger(__name__)
 
 
 class OptionChainProcessor:
-    """Validate, enrich (Greeks, PCR, moneyness), and store option chains."""
+    """Validate, enrich (Greeks, PCR, moneyness), store, cache, and publish option chains."""
 
     def __init__(
         self,
-        option_chain_repository: OptionChainRepository,
-        event_publisher: EventPublisher,
+        persistence_service: PersistenceService,
+        cache_manager: CacheManager,
+        publisher: MarketPublisher,
     ) -> None:
-        self._option_chain_repository = option_chain_repository
-        self._event_publisher = event_publisher
+        self._persistence = persistence_service
+        self._cache = cache_manager
+        self._publisher = publisher
 
     async def process_option_chain(
         self,
         symbol: str,
         expiry: date,
         underlying_price: float,
-        calls_raw: list[dict],
-        puts_raw: list[dict],
+        calls_raw: list[dict[str, Any]],
+        puts_raw: list[dict[str, Any]],
         snapshot_timestamp: datetime,
-    ) -> OptionChainData:
-        """Process, calculate greeks/pcr/moneyness, persist, and publish event."""
+    ) -> OptionChain:
+        """Process raw updates, compute PCR/Greeks, persist to database, cache, and publish event."""
         # Ensure UTC timezone
         if snapshot_timestamp.tzinfo is None:
             snapshot_timestamp = snapshot_timestamp.replace(tzinfo=timezone.utc)
@@ -152,7 +151,7 @@ class OptionChainProcessor:
         # Calculate PCR
         pcr = total_pe_oi / total_ce_oi if total_ce_oi > 0 else 0.0
 
-        option_chain = OptionChainData(
+        option_chain = OptionChain(
             symbol=symbol,
             expiry=expiry,
             strike_prices=strike_prices,
@@ -165,18 +164,13 @@ class OptionChainProcessor:
         )
 
         # Save to database
-        await self._option_chain_repository.save(option_chain)
+        await self._persistence.save_option_chain(option_chain)
+
+        # Cache to Redis
+        await self._cache.set_latest_option_chain(option_chain)
 
         # Publish event
-        event = OptionChainUpdated(
-            correlation_id=uuid4(),
-            symbol=symbol,
-            expiry=expiry.isoformat(),
-            strike_count=len(strike_prices),
-            underlying_price=underlying_price,
-            snapshot_timestamp=snapshot_timestamp.isoformat(),
-        )
-        await self._event_publisher.publish(event)
+        await self._publisher.publish_option_chain_updated(option_chain)
 
         return option_chain
 

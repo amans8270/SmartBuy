@@ -6,7 +6,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from backend.app.api.v1.router import api_v1_router
+from backend.app.api.v1 import api_router
+from backend.app.api.v1.websocket import ws_router
 from backend.app.core.config.settings import Settings, get_settings
 from backend.app.core.dependency_injection.container import Container
 from backend.app.core.exceptions.handlers import register_exception_handlers
@@ -28,7 +29,8 @@ def create_application(settings: Settings | None = None) -> FastAPI:
         await container.startup()
         # Start background event consumers if configured
         if resolved_settings.startup_connect_external:
-            await container.event_bus.start_consuming()
+            import asyncio
+            asyncio.create_task(container.event_bus.start_consuming())
         try:
             yield
         finally:
@@ -50,11 +52,10 @@ def create_application(settings: Settings | None = None) -> FastAPI:
         correlation_id_header=resolved_settings.correlation_id_header,
     )
     register_exception_handlers(application, resolved_settings)
-    application.include_router(api_v1_router, prefix=resolved_settings.api_v1_prefix)
+    application.include_router(api_router, prefix=resolved_settings.api_v1_prefix)
 
     # Register WebSocket router
-    from backend.app.modules.market_data.websocket.market_ws import router as market_ws_router
-    application.include_router(market_ws_router)
+    application.include_router(ws_router)
 
     if resolved_settings.otel_enabled:
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor

@@ -34,9 +34,17 @@ async def test_container_startup_connects_external_managers(
     async def rabbitmq_connect() -> None:
         calls.append("rabbitmq")
 
+    async def mock_init_strategies() -> None:
+        pass
+
+    async def mock_market_start() -> None:
+        pass
+
     monkeypatch.setattr(container.database_manager, "connect", database_connect)
     monkeypatch.setattr(container.redis_manager, "connect", redis_connect)
     monkeypatch.setattr(container.rabbitmq_manager, "connect", rabbitmq_connect)
+    monkeypatch.setattr(container.strategy_engine, "initialize_strategies", mock_init_strategies)
+    monkeypatch.setattr(container.market_data_service, "start", mock_market_start)
 
     await container.startup()
 

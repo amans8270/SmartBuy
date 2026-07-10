@@ -148,6 +148,8 @@ class DecisionDepartment(EventSubscriber):
             target_1 = atm_price + (1.5 * risk)
 
             # 4. Run probability and explanations engines
+            # CONNECTION POINT: Before finalizing, query Redis mentor:context:today:{date} to see if
+            # the user's Mentor AI bias aligns with the AI's bias, potentially adjusting the final confidence score.
             probability = self._probability_engine.calculate_probability(report, "BUY", option_type)
             confidence = self._confidence_engine.calculate_confidence(report)
             reasoning = self._explanation_engine.generate_reasoning(

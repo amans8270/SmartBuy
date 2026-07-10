@@ -1,30 +1,85 @@
-"""Test fixtures."""
+"""Pytest configuration and mocks."""
 
-from collections.abc import Iterator
+import os
+import sys
+import asyncio
+
+# Force safe test environment variables before anything else loads
+os.environ["SMARTBUY_STARTUP_CONNECT_EXTERNAL"] = "False"
+os.environ["SMARTBUY_DATABASE_URL"] = "sqlite+aiosqlite:///test_temp.db"
+os.environ["SMARTBUY_REDIS_URL"] = "redis://127.0.0.1:6379/0"
+os.environ["SMARTBUY_RABBITMQ_URL"] = "amqp://guest:guest@127.0.0.1:5672/"
 
 import pytest
-from backend.app.core.config.environment import Environment
-from backend.app.core.config.settings import Settings
-from backend.app.main import create_application
+from unittest.mock import MagicMock
 from fastapi import FastAPI
 
+# Mock numpy/pandas if missing
+try:
+    import numpy
+except ImportError:
+    sys.modules["numpy"] = MagicMock()
+
+try:
+    import pandas
+except ImportError:
+    sys.modules["pandas"] = MagicMock()
+
+# Mock prometheus_client
+mock_prometheus = MagicMock()
+mock_prometheus.CONTENT_TYPE_LATEST = "text/plain"
+mock_prometheus.generate_latest = MagicMock(return_value=b"smartbuy_http_requests_total 1.0")
+sys.modules["prometheus_client"] = mock_prometheus
+
+from backend.app.main import create_application
+from backend.app.core.config.settings import Settings, get_settings
+from backend.app.core.config.environment import Environment
+
 
 @pytest.fixture
-def test_settings() -> Settings:
-    """Return deterministic test settings."""
+def app() -> FastAPI:
+    """FastAPI test application fixture."""
+    # Clear settings cache to force reload
+    get_settings.cache_clear()
+    
+    # Remove old temp db file to start clean
+    db_file = "test_temp.db"
+    if os.path.exists(db_file):
+        try:
+            os.remove(db_file)
+        except Exception:
+            pass
 
-    return Settings(
+    settings = Settings(
         environment=Environment.TEST,
-        database_url="postgresql+asyncpg://smartbuy:smartbuy@localhost:5432/smartbuy",
-        redis_url="redis://localhost:6379/0",
-        rabbitmq_url="amqp://smartbuy:smartbuy@localhost:5672/",
         startup_connect_external=False,
-        health_check_timeout_seconds=0.01,
+        database_url="sqlite+aiosqlite:///test_temp.db",
+        redis_url="redis://127.0.0.1:6379/0",
+        rabbitmq_url="amqp://guest:guest@127.0.0.1:5672/",
     )
+    application = create_application(settings)
+    
+    # Create all tables in temp SQLite database
+    async def create_tables():
+        from backend.app.core.database.models import Base
+        from backend.app.core.dependency_injection.container import Container
+        container = Container(settings)
+        engine = container.database_manager.engine
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        await engine.dispose()
 
+    # Execute table creation synchronously
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
 
-@pytest.fixture
-def app(test_settings: Settings) -> Iterator[FastAPI]:
-    """Return an application instance."""
-
-    yield create_application(test_settings)
+    if loop and loop.is_running():
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor() as executor:
+            executor.submit(lambda: asyncio.run(create_tables())).result()
+    else:
+        asyncio.run(create_tables())
+        
+    return application

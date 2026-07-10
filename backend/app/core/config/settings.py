@@ -65,9 +65,31 @@ class Settings(BaseSettings):
 
     # Broker
     broker_mode: str = "MOCK"
+    upstox_client_id: str = ""
+    upstox_client_secret: str = ""
+    upstox_redirect_uri: str = ""
+    upstox_base_url: str = "https://api.upstox.com/v2"
+    upstox_ws_url: str = "wss://api.upstox.com/v2"
+    encryption_key: str = ""
 
     # Execution
     execution_monitor_timeout_seconds: float = Field(default=10.0, gt=0)
+
+    # LLM Configuration (Gemini primary, Groq fallback)
+    llm_gemini_api_key: str = ""
+    llm_gemini_model: str = "gemini-2.0-flash"
+    llm_groq_api_key: str = ""
+    llm_groq_model: str = "llama-3.3-70b-versatile"
+    llm_temperature: float = Field(default=0.3, ge=0, le=2.0)
+    llm_max_tokens: int = Field(default=1024, ge=1)
+
+    # AI Position Department (cognitive overlay)
+    ai_position_tick_throttle_seconds: int = Field(default=10, ge=1)
+    ai_position_eval_interval_seconds: int = Field(default=30, ge=5)
+
+    # Learning Department
+    learning_dataset_export_path: str = "data/learning_datasets"
+    learning_metrics_rolling_days: int = Field(default=30, ge=1)
 
     @field_validator("api_v1_prefix")
     @classmethod

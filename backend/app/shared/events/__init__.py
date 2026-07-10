@@ -39,6 +39,8 @@ from backend.app.shared.events.indicator import (
     MACDUpdated,
     RSIUpdated,
     SuperTrendUpdated,
+    GreeksCalculated,
+    MarketQualityUpdated,
 )
 from backend.app.shared.events.learning import (
     AgentScoreUpdated,
@@ -54,6 +56,19 @@ from backend.app.shared.events.market import (
     OptionChainUpdated,
     TickReceived,
     VWAPUpdated,
+    TickProcessed,
+    TickStored,
+    CandleStarted,
+    CandleUpdated,
+    SnapshotCreated,
+    ReplayStarted,
+    ReplayFinished,
+    TradingWindowStarted,
+    TradingWindowEnded,
+    OptionChainReceived,
+    HistoricalDataReceived,
+    MarketStatusUpdated,
+    InstrumentUpdated,
 )
 from backend.app.shared.events.position import (
     ExitTriggered,
@@ -62,6 +77,8 @@ from backend.app.shared.events.position import (
     PositionUpdated,
     StopLossMoved,
 )
+from backend.app.modules.ai.position.events import ExitRecommended
+
 from backend.app.shared.events.research import (
     MomentumAnalysisCompleted,
     OptionsChainAnalysisCompleted,
@@ -109,6 +126,19 @@ __all__ = [
     "VWAPUpdated",
     "MarketOpened",
     "MarketClosed",
+    "TickProcessed",
+    "TickStored",
+    "CandleStarted",
+    "CandleUpdated",
+    "SnapshotCreated",
+    "ReplayStarted",
+    "ReplayFinished",
+    "TradingWindowStarted",
+    "TradingWindowEnded",
+    "OptionChainReceived",
+    "HistoricalDataReceived",
+    "MarketStatusUpdated",
+    "InstrumentUpdated",
     # Indicator
     "EMAUpdated",
     "RSIUpdated",
@@ -164,6 +194,7 @@ __all__ = [
     "ExitTriggered",
     "PositionClosed",
     "PositionUpdated",
+    "ExitRecommended",
     # Learning
     "TradeRecorded",
     "DatasetUpdated",
