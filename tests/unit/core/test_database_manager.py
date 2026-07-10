@@ -59,7 +59,7 @@ async def test_database_health_returns_unhealthy_on_error() -> None:
 def test_event_store_model_metadata() -> None:
     assert EventStoreRecord.__tablename__ == "event_store"
     assert "event_store" in Base.metadata.tables
-    assert EventStoreRecord.aggregate_id.property.columns[0].nullable is False
+    assert EventStoreRecord.aggregate_id.property.columns[0].nullable is True
 
 
 class FakeDatabaseConnection:

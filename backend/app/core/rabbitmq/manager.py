@@ -39,6 +39,11 @@ class RabbitMQManager(EventBus):
     async def publish(self, event: DomainEvent) -> None:
         """Publish a domain event to RabbitMQ."""
 
+        await self.publish_json(event, event.model_dump_json())
+
+    async def publish_json(self, event: DomainEvent, serialized_event: str) -> None:
+        """Publish a serialized domain event to RabbitMQ."""
+
         await self.connect()
         if self._exchange is None:
             raise RuntimeError("RabbitMQ exchange is not initialized")
@@ -46,19 +51,47 @@ class RabbitMQManager(EventBus):
         import aio_pika
 
         message = aio_pika.Message(
-            body=event.model_dump_json().encode("utf-8"),
+            body=serialized_event.encode("utf-8"),
             content_type="application/json",
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
-            correlation_id=event.correlation_id,
+            correlation_id=str(event.correlation_id),
             message_id=str(event.event_id),
             headers={
                 "event_id": str(event.event_id),
-                "event_type": event.event_type,
-                "aggregate_type": event.aggregate_type,
-                "aggregate_id": event.aggregate_id,
+                "event_name": event.event_name,
+                "source_module": event.source_module,
+                "aggregate_id": str(event.aggregate_id) if event.aggregate_id else None,
             },
         )
         await self._exchange.publish(message, routing_key=event.routing_key)
+
+    async def declare_module_queues(
+        self,
+        module: str,
+        *,
+        routing_keys: tuple[str, ...] = ("#",),
+    ) -> tuple[Any, Any]:
+        """Declare the module event queue and its dead-letter queue."""
+
+        await self.connect()
+        if self._channel is None or self._exchange is None:
+            raise RuntimeError("RabbitMQ channel is not initialized")
+
+        queue_name = f"smartbuy.{module}.events"
+        dlq_name = f"smartbuy.{module}.dlq"
+        dlq_queue = await self._channel.declare_queue(dlq_name, durable=True)
+        await dlq_queue.bind(self._exchange, routing_key=dlq_name)
+        event_queue = await self._channel.declare_queue(
+            queue_name,
+            durable=True,
+            arguments={
+                "x-dead-letter-exchange": self._settings.rabbitmq_exchange_name,
+                "x-dead-letter-routing-key": dlq_name,
+            },
+        )
+        for routing_key in routing_keys:
+            await event_queue.bind(self._exchange, routing_key=routing_key)
+        return event_queue, dlq_queue
 
     async def health(self) -> DependencyHealth:
         """Run a RabbitMQ readiness probe."""

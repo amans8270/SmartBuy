@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     correlation_id_header: str = "X-Correlation-ID"
     health_check_timeout_seconds: float = Field(default=3.0, gt=0)
 
+    # Event bus
+    event_max_retries: int = Field(default=5, ge=0)
+    event_retry_base_delay_seconds: float = Field(default=1.0, gt=0)
+    event_retry_max_delay_seconds: float = Field(default=60.0, gt=0)
+
+    # State machine
+    state_user_approval_timeout_seconds: float = Field(default=60.0, gt=0)
+    state_order_execution_timeout_seconds: float = Field(default=30.0, gt=0)
+    state_position_exit_timeout_seconds: float = Field(default=30.0, gt=0)
+
     @field_validator("api_v1_prefix")
     @classmethod
     def validate_api_prefix(cls, value: str) -> str:

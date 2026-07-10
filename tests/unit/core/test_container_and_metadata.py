@@ -5,6 +5,15 @@ from backend.app.core.config.environment import Environment
 from backend.app.core.config.settings import Settings
 from backend.app.core.dependency_injection.container import Container, get_container
 from backend.app.core.events import metadata
+from backend.app.core.events.event_bus import EventBus
+from backend.app.core.events.publisher import EventPublisher
+from backend.app.core.events.repositories import (
+    DeadLetterQueueRepository,
+    EventStoreRepository,
+)
+from backend.app.core.state_machine.machine import StateMachine
+from backend.app.core.state_machine.recovery import StateRecoveryService
+from backend.app.core.state_machine.repository import StateRepository
 
 
 async def test_container_startup_connects_external_managers(
@@ -67,6 +76,18 @@ def test_get_container_raises_when_missing() -> None:
 
     with pytest.raises(RuntimeError):
         get_container(Request())  # type: ignore[arg-type]
+
+
+def test_container_provides_event_bus_and_state_machine_dependencies() -> None:
+    container = Container(Settings(environment=Environment.TEST))
+
+    assert isinstance(container.event_store_repository, EventStoreRepository)
+    assert isinstance(container.dead_letter_queue_repository, DeadLetterQueueRepository)
+    assert isinstance(container.event_publisher, EventPublisher)
+    assert isinstance(container.event_bus, EventBus)
+    assert isinstance(container.state_repository, StateRepository)
+    assert isinstance(container.state_machine, StateMachine)
+    assert isinstance(container.state_recovery_service, StateRecoveryService)
 
 
 def test_current_event_metadata_uses_correlation_id(monkeypatch: pytest.MonkeyPatch) -> None:
