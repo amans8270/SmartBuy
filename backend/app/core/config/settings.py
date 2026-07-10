@@ -58,6 +58,17 @@ class Settings(BaseSettings):
     # Constitution
     constitution_account_mode: str = "PAPER"
 
+    # Risk management
+    risk_per_trade_pct: float = Field(default=2.0, gt=0, le=100)
+    max_daily_loss: float = Field(default=5000.0, gt=0)
+    account_balance: float = Field(default=100000.0, gt=0)
+
+    # Broker
+    broker_mode: str = "MOCK"
+
+    # Execution
+    execution_monitor_timeout_seconds: float = Field(default=10.0, gt=0)
+
     @field_validator("api_v1_prefix")
     @classmethod
     def validate_api_prefix(cls, value: str) -> str:

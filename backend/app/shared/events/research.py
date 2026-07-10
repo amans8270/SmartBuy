@@ -231,3 +231,30 @@ class ResearchCompleted(DomainEvent):
             **{k: values[k] for k in ResearchCompletedPayload.model_fields if k in values},
         ).model_dump()
         return values
+
+
+class ResearchRequestedPayload(BaseModel):
+    """Payload for ResearchRequested."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    symbol: str
+    timeframe: str
+
+
+class ResearchRequested(DomainEvent):
+    """Emitted when the AI Governor requests a new research report for a signal."""
+
+    symbol: str
+    timeframe: str
+
+    event_name: str = Field(default="ResearchRequested")
+    source_module: str = Field(default="governor")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ResearchRequestedPayload(
+            **{k: values[k] for k in ResearchRequestedPayload.model_fields if k in values},
+        ).model_dump()
+        return values

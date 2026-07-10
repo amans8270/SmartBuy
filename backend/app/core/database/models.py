@@ -254,3 +254,113 @@ class MarketRegimeRecord(Base):
         nullable=False,
         default=dict,
     )
+
+
+class ResearchReportRecord(Base):
+    """Stored research report."""
+
+    __tablename__ = "research_reports"
+    __table_args__ = (
+        Index("ix_research_reports_correlation_id", "correlation_id"),
+    )
+
+    report_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    correlation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    overall_bias: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence_score: Mapped[float] = mapped_column(Float, nullable=False)
+    trend_analysis: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    momentum_analysis: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    options_analysis: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    price_action_analysis: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    supporting_evidence: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    conflicting_evidence: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class TradeRecommendationRecord(Base):
+    """Stored trade recommendation."""
+
+    __tablename__ = "trade_recommendations"
+    __table_args__ = (
+        Index("ix_trade_recommendations_correlation_id", "correlation_id"),
+    )
+
+    recommendation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    correlation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    option_type: Mapped[str] = mapped_column(String(8), nullable=False)
+    strike_price: Mapped[float] = mapped_column(Float, nullable=False)
+    entry_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    stop_loss: Mapped[float] = mapped_column(Float, nullable=False)
+    target_1: Mapped[float] = mapped_column(Float, nullable=False)
+    target_2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    probability_score: Mapped[float] = mapped_column(Float, nullable=False)
+    confidence_score: Mapped[float] = mapped_column(Float, nullable=False)
+    risk_reward_ratio: Mapped[float] = mapped_column(Float, nullable=False)
+    reasoning: Mapped[str] = mapped_column(Text, nullable=False)
+    key_factors: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class RiskAssessmentRecord(Base):
+    """Stored risk assessment for a trade."""
+
+    __tablename__ = "risk_assessments"
+    __table_args__ = (
+        Index("ix_risk_assessments_correlation_id", "correlation_id"),
+    )
+
+    assessment_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    correlation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    calculated_quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    position_value: Mapped[float] = mapped_column(Float, nullable=False)
+    max_loss_amount: Mapped[float] = mapped_column(Float, nullable=False)
+    daily_loss_used_today: Mapped[float] = mapped_column(Float, nullable=False)
+    daily_loss_remaining: Mapped[float] = mapped_column(Float, nullable=False)
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class OrderRecord(Base):
+    """Stored broker order."""
+
+    __tablename__ = "orders"
+    __table_args__ = (
+        Index("ix_orders_correlation_id", "correlation_id"),
+        Index("ix_orders_broker_order_id", "broker_order_id"),
+    )
+
+    order_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    correlation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    symbol: Mapped[str] = mapped_column(String(64), nullable=False)
+    direction: Mapped[str] = mapped_column(String(8), nullable=False)
+    order_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    trigger_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    broker_order_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    filled_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    filled_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tag: Mapped[str] = mapped_column(String(64), nullable=False, default="SmartBuy")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+

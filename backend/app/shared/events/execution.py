@@ -220,3 +220,63 @@ class ExecutionCompleted(DomainEvent):
             **{k: values[k] for k in ExecutionCompletedPayload.model_fields if k in values},
         ).model_dump()
         return values
+
+
+class ExecutionRequestedPayload(BaseModel):
+    """Payload for ExecutionRequested."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    symbol: str
+    direction: str
+    quantity: int
+    entry_price: float
+    stop_loss: float
+
+
+class ExecutionFailedPayload(BaseModel):
+    """Payload for ExecutionFailed."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    symbol: str
+    reason: str
+
+
+class ExecutionRequested(DomainEvent):
+    """Emitted when execution is requested after user + constitution approval."""
+
+    symbol: str
+    direction: str
+    quantity: int
+    entry_price: float
+    stop_loss: float
+
+    event_name: str = Field(default="ExecutionRequested")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ExecutionRequestedPayload(
+            **{k: values[k] for k in ExecutionRequestedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class ExecutionFailed(DomainEvent):
+    """Emitted when order execution fails."""
+
+    symbol: str
+    reason: str
+
+    event_name: str = Field(default="ExecutionFailed")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ExecutionFailedPayload(
+            **{k: values[k] for k in ExecutionFailedPayload.model_fields if k in values},
+        ).model_dump()
+        return values

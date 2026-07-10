@@ -24,6 +24,8 @@ from backend.app.shared.events.domain_event import DomainEvent
 from backend.app.shared.events.error import EventProcessingFailed
 from backend.app.shared.events.execution import (
     ExecutionCompleted,
+    ExecutionFailed,
+    ExecutionRequested,
     OrderAccepted,
     OrderCancelled,
     OrderFilled,
@@ -65,9 +67,11 @@ from backend.app.shared.events.research import (
     OptionsChainAnalysisCompleted,
     PriceActionAnalysisCompleted,
     ResearchCompleted,
+    ResearchRequested,
     TrendAnalysisCompleted,
     VolumeAnalysisCompleted,
 )
+from backend.app.shared.events.strategy import SignalDetected
 from backend.app.shared.events.risk import (
     DailyLossLimitReached,
     QuantityCalculated,
@@ -119,6 +123,9 @@ __all__ = [
     "PriceActionAnalysisCompleted",
     "OptionsChainAnalysisCompleted",
     "ResearchCompleted",
+    "ResearchRequested",
+    # Strategy
+    "SignalDetected",
     # Decision
     "RecommendationCreated",
     "RecommendationRejected",
@@ -149,6 +156,8 @@ __all__ = [
     "OrderFilled",
     "OrderCancelled",
     "ExecutionCompleted",
+    "ExecutionRequested",
+    "ExecutionFailed",
     # Position
     "PositionOpened",
     "StopLossMoved",

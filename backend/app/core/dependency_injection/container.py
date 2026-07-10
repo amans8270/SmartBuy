@@ -52,6 +52,22 @@ from backend.app.modules.indicator_engine.services import IndicatorEngineService
 from backend.app.modules.market_regime.repositories import RegimeRepository
 from backend.app.modules.market_regime.services import RegimeDetector
 
+# AI Organization Foundation imports
+from backend.app.modules.research.repositories.research_repository import ResearchRepository
+from backend.app.modules.research.services.department import ResearchDepartment
+from backend.app.modules.decision.repositories.recommendation_repository import (
+    RecommendationRepository,
+)
+from backend.app.modules.decision.services.department import DecisionDepartment
+from backend.app.modules.ai_governor.services.governor import Governor
+
+# Phase 6: Risk, Broker, Execution imports
+from backend.app.modules.risk.repositories.risk_repository import RiskRepository
+from backend.app.modules.risk.services.department import RiskDepartment
+from backend.app.modules.broker.connections.mock_broker import MockBrokerConnection
+from backend.app.modules.broker.domain.order_repository import OrderRepository
+from backend.app.modules.execution.services.department import ExecutionDepartment
+
 
 class Container:
     """Application-level dependency injection container."""
@@ -160,6 +176,78 @@ class Container:
             redis_manager=self.redis_manager,
             event_publisher=self.event_publisher,
         )
+
+        # AI Organization Foundation: Research Department
+        self.research_repository = ResearchRepository(self.database_manager)
+        self.research_department = ResearchDepartment(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            redis_manager=self.redis_manager,
+            candle_repository=self.candle_repository,
+            option_chain_repository=self.option_chain_repository,
+            research_repository=self.research_repository,
+            event_publisher=self.event_publisher,
+        )
+        self.event_bus.register_subscriber("research", self.research_department)
+
+        # AI Organization Foundation: Decision Department
+        self.recommendation_repository = RecommendationRepository(self.database_manager)
+        self.decision_department = DecisionDepartment(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            redis_manager=self.redis_manager,
+            option_chain_repository=self.option_chain_repository,
+            research_repository=self.research_repository,
+            recommendation_repository=self.recommendation_repository,
+            event_publisher=self.event_publisher,
+        )
+        self.event_bus.register_subscriber("decision", self.decision_department)
+
+        # AI Organization Foundation: AI Governor orchestrator
+        self.governor_service = Governor(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            redis_manager=self.redis_manager,
+            state_machine=self.state_machine,
+            research_repository=self.research_repository,
+            recommendation_repository=self.recommendation_repository,
+            regime_repository=self.regime_repository,
+            event_publisher=self.event_publisher,
+        )
+        self.event_bus.register_subscriber("ai_governor", self.governor_service)
+
+        # Phase 6: Risk Department
+        self.risk_repository = RiskRepository(self.database_manager)
+        self.risk_department = RiskDepartment(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            redis_manager=self.redis_manager,
+            recommendation_repository=self.recommendation_repository,
+            risk_repository=self.risk_repository,
+            event_publisher=self.event_publisher,
+        )
+        self.event_bus.register_subscriber("risk", self.risk_department)
+
+        # Phase 6: Broker Engine
+        self.broker_connection = MockBrokerConnection(
+            initial_balance=self.settings.account_balance,
+        )
+        self.order_repository = OrderRepository(self.database_manager)
+
+        # Phase 6: Execution Department
+        self.execution_department = ExecutionDepartment(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            broker_connection=self.broker_connection,
+            order_repository=self.order_repository,
+            event_publisher=self.event_publisher,
+        )
+        self.event_bus.register_subscriber("execution", self.execution_department)
 
     @property
     def uptime_seconds(self) -> float:

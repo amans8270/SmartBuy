@@ -1,0 +1,1 @@
+"""Execution department module."""
