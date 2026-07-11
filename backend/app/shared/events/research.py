@@ -258,3 +258,149 @@ class ResearchRequested(DomainEvent):
             **{k: values[k] for k in ResearchRequestedPayload.model_fields if k in values},
         ).model_dump()
         return values
+
+
+# ── New Multi-Agent Research Department Events ──────────────────────────────
+
+class ResearchStartedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    opportunity_id: str
+    selected_agents: list[str]
+    timestamp: str
+
+
+class ResearchStarted(DomainEvent):
+    """Emitted when a multi-agent research session starts."""
+    session_id: str
+    opportunity_id: str
+    selected_agents: list[str]
+    timestamp: str
+
+    event_name: str = Field(default="ResearchStarted")
+    source_module: str = Field(default="research")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ResearchStartedPayload(
+            **{k: values[k] for k in ResearchStartedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class AgentStartedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    agent_name: str
+    timestamp: str
+
+
+class AgentStarted(DomainEvent):
+    """Emitted when a research agent execution is scheduled."""
+    session_id: str
+    agent_name: str
+    timestamp: str
+
+    event_name: str = Field(default="AgentStarted")
+    source_module: str = Field(default="research")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = AgentStartedPayload(
+            **{k: values[k] for k in AgentStartedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class AgentCompletedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    agent_name: str
+    finding: str
+    confidence: float
+    timestamp: str
+
+
+class AgentCompleted(DomainEvent):
+    """Emitted when a research agent completes successfully."""
+    session_id: str
+    agent_name: str
+    finding: str
+    confidence: float
+    timestamp: str
+
+    event_name: str = Field(default="AgentCompleted")
+    source_module: str = Field(default="research")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = AgentCompletedPayload(
+            **{k: values[k] for k in AgentCompletedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class EvidenceCreatedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    agent_name: str
+    finding: str
+    confidence: float
+    weight: float
+    importance: str
+    reasoning: str
+    timestamp: str
+
+
+class EvidenceCreated(DomainEvent):
+    """Emitted when a verified evidence object is structured."""
+    session_id: str
+    agent_name: str
+    finding: str
+    confidence: float
+    weight: float
+    importance: str
+    reasoning: str
+    timestamp: str
+
+    event_name: str = Field(default="EvidenceCreated")
+    source_module: str = Field(default="research")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = EvidenceCreatedPayload(
+            **{k: values[k] for k in EvidenceCreatedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class EvidenceGraphCompletedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    nodes: list[dict[str, Any]]
+    edges: list[dict[str, Any]]
+    timestamp: str
+
+
+class EvidenceGraphCompleted(DomainEvent):
+    """Emitted when nodes and relationship links have been resolved."""
+    session_id: str
+    nodes: list[dict[str, Any]]
+    edges: list[dict[str, Any]]
+    timestamp: str
+
+    event_name: str = Field(default="EvidenceGraphCompleted")
+    source_module: str = Field(default="research")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = EvidenceGraphCompletedPayload(
+            **{k: values[k] for k in EvidenceGraphCompletedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+

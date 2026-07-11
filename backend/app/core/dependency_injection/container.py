@@ -70,12 +70,28 @@ from backend.app.modules.risk.repositories.risk_repository import RiskRepository
 from backend.app.modules.risk.services.department import RiskDepartment
 from backend.app.modules.broker.connections.mock_broker import MockBrokerConnection
 from backend.app.modules.broker.domain.order_repository import OrderRepository
-from backend.app.modules.execution.services.department import ExecutionDepartment
+# Execution Engine imports
+from backend.app.modules.execution.repositories.execution_repository import ExecutionRepository
+from backend.app.modules.execution.cache.execution_cache import ExecutionCache
+from backend.app.modules.execution.services.execution_publisher import ExecutionPublisher
+from backend.app.modules.execution.services.order_audit_service import OrderAuditService
+from backend.app.modules.execution.services.workflow_lock_manager import WorkflowLockManager as ExecutionLockManager
+from backend.app.modules.execution.validators.order_validator import OrderValidator
+from backend.app.modules.execution.order_manager.manager import OrderManager
+from backend.app.modules.execution.services.execution_queue import ExecutionQueue
+from backend.app.modules.execution.execution_manager.manager import ExecutionManager
+from backend.app.modules.execution.synchronization.sync_service import BrokerSynchronizationService
+from backend.app.modules.execution.health.health_service import HealthService as ExecutionHealthService
+from backend.app.modules.execution.services.replay_processor import ReplayProcessor as ExecutionReplayProcessor
+from backend.app.modules.execution.services.execution_coordinator import ExecutionCoordinator
 
 # Phase 7: Position imports
 from backend.app.modules.position.repositories.position_repository import PositionRepository
-from backend.app.modules.position.services.position_manager import PositionManager
 from backend.app.modules.position.websocket.position_ws import position_ws_manager
+from backend.app.modules.position.cache.position_cache import PositionCache
+from backend.app.modules.position.services.position_manager import PositionManager, PositionCoordinator as PMEPositionCoordinator
+from backend.app.modules.position.services.replay_processor import ReplayProcessor as PositionReplayProcessor
+from backend.app.modules.position.health.health_service import HealthService as PositionHealthService
 
 # Phase 8: Learning, Analytics, Journal imports
 from backend.app.modules.learning.repositories.learning_repository import LearningRepository
@@ -116,10 +132,64 @@ from backend.app.modules.settings.services.settings_service import SettingsServi
 from backend.app.modules.strategy_engine.repositories.strategy_repository import StrategyRepository
 from backend.app.modules.strategy_engine.services.engine import StrategyEngine
 
+# Phase 11.5: Trade Opportunity Engine imports
+from backend.app.modules.trade_opportunity.repositories.opportunity_repository import OpportunityRepository
+from backend.app.modules.trade_opportunity.services.opportunity_coordinator import OpportunityCoordinator
+
+# Phase 11.75: AI Orchestrator & Research Department imports
+from backend.app.modules.research.repositories.research_repository import ResearchRepository
+from backend.app.modules.research.services.research_coordinator import AIOrchestrator
+
+# Phase 11.85: AI Debate Engine imports
+from backend.app.modules.debate_engine.repositories.debate_repository import DebateRepository
+from backend.app.modules.debate_engine.services.debate_coordinator import DebateCoordinator
+
+# Phase 11.95: Decision Department imports
+from backend.app.modules.decision.repositories.decision_repository import DecisionRepository
+from backend.app.modules.decision.services.decision_coordinator import DecisionCoordinator
+
+
+
+
+
 # Phase 12: Notification Module imports
 from backend.app.modules.notification.repositories.notification_repository import NotificationRepository
 from backend.app.modules.notification.services.notification_service import NotificationService
 from backend.app.modules.notification.services.ws_manager import ConnectionManager
+
+# Trading Approval Workflow Engine imports
+from backend.app.modules.approval.repositories.approval_repository import ApprovalRepository
+from backend.app.modules.approval.cache.approval_cache import ApprovalCache
+from backend.app.modules.approval.services.approval_publisher import ApprovalPublisher
+from backend.app.modules.approval.services.approval_audit_service import ApprovalAuditService
+from backend.app.modules.approval.services.workflow_lock_manager import WorkflowLockManager
+from backend.app.modules.approval.validators.approval_validator import ApprovalValidator as CoreApprovalValidator
+from backend.app.modules.approval.workflow.trade_card_builder import TradeCardBuilder
+from backend.app.modules.approval.services.approval_session_manager import ApprovalSessionManager
+from backend.app.modules.approval.services.approval_timeout_service import ApprovalTimeoutService
+from backend.app.modules.approval.services.replay_processor import ReplayProcessor
+from backend.app.modules.approval.services.health_service import ApprovalHealthService
+from backend.app.modules.approval.services.approval_coordinator import ApprovalCoordinator
+from backend.app.modules.approval.services.ws_broadcaster import approval_ws_manager
+
+# Trade Review Workspace & Approval Center imports
+from backend.app.modules.trade_review.repositories.review_repository import ReviewRepository
+from backend.app.modules.trade_review.cache.review_cache import ReviewCache
+from backend.app.modules.trade_review.services.workspace_publisher import WorkspacePublisher
+from backend.app.modules.trade_review.audit.audit_service import AuditService
+from backend.app.modules.trade_review.services.workflow_lock_manager import WorkflowLockManager as ReviewLockManager
+from backend.app.modules.trade_review.validators.approval_validator import ApprovalValidator as ReviewApprovalValidator
+from backend.app.modules.trade_review.workspace.renderers import RecommendationRenderer, EvidenceRenderer
+from backend.app.modules.trade_review.workspace.workspace_builder import WorkspaceBuilder
+from backend.app.modules.trade_review.services.historical_comparison_service import HistoricalComparisonService
+from backend.app.modules.trade_review.services.review_session_manager import ReviewSessionManager
+from backend.app.modules.trade_review.services.trader_action_service import TraderActionService
+from backend.app.modules.trade_review.services.approval_timeout_service import ApprovalTimeoutService as ReviewTimeoutService
+from backend.app.modules.trade_review.services.replay_processor import ReplayProcessor as ReviewReplayProcessor
+from backend.app.modules.trade_review.health.health_service import HealthService as ReviewHealthService
+from backend.app.modules.trade_review.services.trade_review_coordinator import TradeReviewCoordinator
+
+
 
 
 class Container:
@@ -429,15 +499,17 @@ class Container:
             self.broker_generic_repository,
         )
 
+        from backend.app.modules.paper_trading.services.paper_broker_connection import PaperBrokerConnection
+        self.paper_broker_connection = PaperBrokerConnection(
+            redis_manager=self.redis_manager,
+            paper_repository=self.paper_repository,
+            paper_account_manager=self.paper_account_manager,
+            position_repository=self.position_repository,
+        )
+
         mode = str(self.settings.broker_mode).upper()
         if mode == "PAPER":
-            from backend.app.modules.paper_trading.services.paper_broker_connection import PaperBrokerConnection
-            self.broker_connection = PaperBrokerConnection(
-                redis_manager=self.redis_manager,
-                paper_repository=self.paper_repository,
-                paper_account_manager=self.paper_account_manager,
-                position_repository=self.position_repository,
-            )
+            self.broker_connection = self.paper_broker_connection
         elif mode in ("LIVE", "UPSTOX"):
             self.broker_connection = UpstoxBrokerAdapter(
                 rest_client=self.upstox_rest_client,
@@ -458,26 +530,62 @@ class Container:
             )
         self.order_repository = OrderRepository(self.database_manager)
 
-        # Phase 6: Execution Department
-        self.execution_department = ExecutionDepartment(
+        # Phase 6: Execution Engine
+        self.execution_repository = ExecutionRepository(self.database_manager)
+        self.execution_cache = ExecutionCache(self.redis_manager)
+        self.execution_publisher = ExecutionPublisher(self.event_publisher)
+        self.execution_audit_service = OrderAuditService(self.database_manager)
+        self.execution_lock_manager = ExecutionLockManager(self.execution_cache, self.execution_repository)
+        self.execution_order_validator = OrderValidator()
+        self.execution_order_manager = OrderManager(self.execution_repository, self.broker_connection)
+        self.execution_queue = ExecutionQueue()
+        self.execution_manager = ExecutionManager(
+            settings=self.settings,
+            repository=self.execution_repository,
+            cache=self.execution_cache,
+            lock_manager=self.execution_lock_manager,
+            validator=self.execution_order_validator,
+            order_manager=self.execution_order_manager,
+            publisher=self.execution_publisher,
+            audit=self.execution_audit_service,
+            queue=self.execution_queue,
+        )
+        self.execution_sync_service = BrokerSynchronizationService(
+            repository=self.execution_repository,
+            cache=self.execution_cache,
+            broker_connection=self.broker_connection,
+            order_manager=self.execution_order_manager,
+            lock_manager=self.execution_lock_manager,
+            publisher=self.execution_publisher,
+        )
+        self.execution_health_service = ExecutionHealthService(
+            repository=self.execution_repository,
+            queue=self.execution_queue,
+        )
+        self.execution_replay_processor = ExecutionReplayProcessor(self.execution_repository)
+        self.execution_coordinator = ExecutionCoordinator(
             rabbitmq_manager=self.rabbitmq_manager,
             dead_letter_repository=self.dead_letter_queue_repository,
             settings=self.settings,
-            broker_connection=self.broker_connection,
-            order_repository=self.order_repository,
-            event_publisher=self.event_publisher,
+            execution_manager=self.execution_manager,
+            sync_service=self.execution_sync_service,
+            order_manager=self.execution_order_manager,
+            repository=self.execution_repository,
         )
-        self.event_bus.register_subscriber("execution", self.execution_department)
+        self.event_bus.register_subscriber("execution", self.execution_coordinator)
 
         # Phase 7: Position Department
+        self.position_cache = PositionCache(self.redis_manager)
         self.position_manager = PositionManager(
             rabbitmq_manager=self.rabbitmq_manager,
             dead_letter_repository=self.dead_letter_queue_repository,
             settings=self.settings,
             position_repository=self.position_repository,
             event_publisher=self.event_publisher,
-            ws_broadcaster=position_ws_manager,
+            cache=self.position_cache,
         )
+        self.position_health_service = PositionHealthService(self.position_repository)
+        self.position_replay_processor = PositionReplayProcessor(self.position_repository)
         self.event_bus.register_subscriber("position", self.position_manager)
 
         # AI Position Department (cognitive overlay)
@@ -581,6 +689,61 @@ class Container:
         self.strategy_coordinator = self.strategy_engine
         self.event_bus.register_subscriber("strategy_engine", self.strategy_engine)
 
+        # Phase 11.5: Trade Opportunity Engine
+        self.opportunity_repository = OpportunityRepository(self.database_manager)
+        self.opportunity_coordinator = OpportunityCoordinator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            opportunity_repository=self.opportunity_repository,
+            event_publisher=self.event_publisher,
+            redis_manager=self.redis_manager,
+            market_data_service=self.market_data_service,
+        )
+        self.event_bus.register_subscriber("trade_opportunity", self.opportunity_coordinator)
+
+        # Phase 11.75: AI Orchestrator & Research Department
+        self.research_repository = ResearchRepository(self.database_manager)
+        self.ai_orchestrator = AIOrchestrator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            research_repository=self.research_repository,
+            event_publisher=self.event_publisher,
+            redis_manager=self.redis_manager,
+            llm_client=self.llm_client,
+        )
+        self.event_bus.register_subscriber("research", self.ai_orchestrator)
+
+        # Phase 11.85: AI Debate Engine
+        self.debate_repository = DebateRepository(self.database_manager)
+        self.debate_coordinator = DebateCoordinator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            debate_repository=self.debate_repository,
+            event_publisher=self.event_publisher,
+            redis_manager=self.redis_manager,
+            llm_client=self.llm_client,
+        )
+        self.event_bus.register_subscriber("debate_engine", self.debate_coordinator)
+
+        # Phase 11.95: Decision Department
+        self.decision_repository = DecisionRepository(self.database_manager)
+        self.decision_coordinator = DecisionCoordinator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            decision_repository=self.decision_repository,
+            event_publisher=self.event_publisher,
+            redis_manager=self.redis_manager,
+        )
+        self.event_bus.register_subscriber("decision", self.decision_coordinator)
+
+
+
+
+
 
         # Phase 12: Notification Module
         self.notification_ws_manager = ConnectionManager()
@@ -604,6 +767,117 @@ class Container:
             mentor_coordinator=self.mentor_coordinator,
         )
 
+        # Trading Approval Workflow Engine
+        self.approval_repository = ApprovalRepository(self.database_manager)
+        self.approval_cache = ApprovalCache(self.redis_manager)
+        self.approval_publisher = ApprovalPublisher(self.event_publisher)
+        self.approval_audit_service = ApprovalAuditService(self.approval_repository)
+        self.workflow_lock_manager = WorkflowLockManager(self.approval_cache)
+        self.approval_validator = CoreApprovalValidator()
+        self.trade_card_builder = TradeCardBuilder()
+        self.approval_session_manager = ApprovalSessionManager(
+            settings=self.settings,
+            repository=self.approval_repository,
+            cache=self.approval_cache,
+            publisher=self.approval_publisher,
+            audit_service=self.approval_audit_service,
+            lock_manager=self.workflow_lock_manager,
+            validator=self.approval_validator,
+            card_builder=self.trade_card_builder,
+            position_manager=self.position_manager,
+            broker_connection=self.broker_connection,
+        )
+        self.approval_timeout_service = ApprovalTimeoutService(
+            repository=self.approval_repository,
+            cache=self.approval_cache,
+            publisher=self.approval_publisher,
+            audit_service=self.approval_audit_service,
+        )
+        self.replay_processor = ReplayProcessor(self.approval_repository)
+        self.approval_health_service = ApprovalHealthService(
+            self.approval_repository, self.approval_cache
+        )
+        self.approval_coordinator = ApprovalCoordinator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            session_manager=self.approval_session_manager,
+            recommendation_repository=self.recommendation_repository,
+            research_repository=self.research_repository,
+            debate_repository=self.debate_repository,
+            regime_repository=self.regime_repository,
+        )
+        self.event_bus.register_subscriber("approval", self.approval_coordinator)
+
+        # Trade Review Workspace & Approval Center
+        self.trade_review_repository = ReviewRepository(self.database_manager)
+        self.trade_review_cache = ReviewCache(self.redis_manager)
+        self.trade_review_publisher = WorkspacePublisher(self.event_publisher)
+        self.trade_review_audit_service = AuditService(self.trade_review_repository)
+        self.trade_review_lock_manager = ReviewLockManager(self.trade_review_cache)
+        self.trade_review_validator = ReviewApprovalValidator()
+        self.trade_review_rec_renderer = RecommendationRenderer()
+        self.trade_review_evidence_renderer = EvidenceRenderer()
+        self.trade_review_workspace_builder = WorkspaceBuilder(
+            rec_renderer=self.trade_review_rec_renderer,
+            evidence_renderer=self.trade_review_evidence_renderer,
+        )
+        self.trade_review_history_service = HistoricalComparisonService(self.learning_repository)
+        self.trade_review_session_manager = ReviewSessionManager(
+            settings=self.settings,
+            repository=self.trade_review_repository,
+            cache=self.trade_review_cache,
+            publisher=self.trade_review_publisher,
+            audit_service=self.trade_review_audit_service,
+            workspace_builder=self.trade_review_workspace_builder,
+            position_manager=self.position_manager,
+        )
+        self.trade_review_action_service = TraderActionService(
+            settings=self.settings,
+            repository=self.trade_review_repository,
+            cache=self.trade_review_cache,
+            publisher=self.trade_review_publisher,
+            audit_service=self.trade_review_audit_service,
+            lock_manager=self.trade_review_lock_manager,
+            validator=self.trade_review_validator,
+            live_broker=self.broker_connection,
+            paper_broker=self.paper_broker_connection,
+            event_publisher=self.event_publisher,
+        )
+        self.trade_review_timeout_service = ReviewTimeoutService(
+            repository=self.trade_review_repository,
+            cache=self.trade_review_cache,
+            publisher=self.trade_review_publisher,
+            audit_service=self.trade_review_audit_service,
+        )
+        self.trade_review_replay_processor = ReviewReplayProcessor()
+        self.trade_review_health_service = ReviewHealthService(
+            self.database_manager, self.trade_review_cache
+        )
+        self.trade_review_coordinator = TradeReviewCoordinator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            session_manager=self.trade_review_session_manager,
+            recommendation_repo=self.recommendation_repository,
+            research_repo=self.research_repository,
+            debate_repo=self.debate_repository,
+            mentor_service=self.mentor_service,
+        )
+        self.event_bus.register_subscriber("trade_review", self.trade_review_coordinator)
+
+        # Auth Module
+        from backend.app.modules.auth.repositories.user_repository import UserRepository
+        from backend.app.modules.auth.services.token_service import TokenService
+        from backend.app.modules.auth.services.auth_service import AuthService
+
+        self.user_repository = UserRepository(self.database_manager)
+        self.token_service = TokenService(self.settings)
+        self.auth_service = AuthService(
+            user_repository=self.user_repository,
+            token_service=self.token_service,
+        )
+
     @property
     def uptime_seconds(self) -> float:
         """Return process uptime in seconds."""
@@ -613,6 +887,9 @@ class Container:
     async def startup(self) -> None:
         """Start infrastructure managers and mock feeds when configured to fail fast."""
 
+        self.approval_timeout_service.start()
+        await self.trade_review_timeout_service.start()
+        await self.position_manager.initialize()
         if self.settings.startup_connect_external:
             await self.database_manager.connect()
             await self.redis_manager.connect()
@@ -623,6 +900,8 @@ class Container:
     async def shutdown(self) -> None:
         """Close infrastructure resources in reverse dependency order."""
 
+        self.approval_timeout_service.stop()
+        await self.trade_review_timeout_service.stop()
         if hasattr(self, "upstox_rest_client"):
             await self.broker_market_ws.disconnect()
             await self.broker_portfolio_ws.disconnect()
@@ -632,6 +911,7 @@ class Container:
         await self.rabbitmq_manager.close()
         await self.redis_manager.close()
         await self.database_manager.close()
+
 
 
 def get_container(request: Request) -> Container:

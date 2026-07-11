@@ -1,84 +1,108 @@
-"""Decision events (SB-EVT-001)."""
+"""Decision Department events (SB-EVT-003)."""
 
 from __future__ import annotations
 
 from typing import Any
-from uuid import UUID
-
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.app.shared.events.domain_event import DomainEvent
 
-
-# ---------------------------------------------------------------------------
-# Payload models
-# ---------------------------------------------------------------------------
-
-
-class RecommendationCreatedPayload(BaseModel):
-    """Payload for RecommendationCreated."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    symbol: str
-    direction: str
-    entry_price: float
-    stop_loss: float | None
-    target_price: float | None
-    confidence: float
-    reason: str
-
-
-class RecommendationRejectedPayload(BaseModel):
-    """Payload for RecommendationRejected."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    symbol: str
-    direction: str
-    rejection_reason: str
-    confidence: float
-
-
-class ConfidenceCalculatedPayload(BaseModel):
-    """Payload for ConfidenceCalculated."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    symbol: str
-    confidence_score: float
-    factors: list[str]
-    weight_map: dict[str, float]
-
-
-class DecisionCompletedPayload(BaseModel):
-    """Payload for DecisionCompleted."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    symbol: str
-    decision: str
-    confidence: float
-    reasons: list[str]
-
-
-# ---------------------------------------------------------------------------
-# Event classes
-# ---------------------------------------------------------------------------
-
 _SOURCE_MODULE = "decision"
 
 
-class RecommendationCreated(DomainEvent):
-    """Emitted when a trade recommendation is created."""
+# ── Payload Models ─────────────────────────────────────────────────────────
 
-    symbol: str
-    direction: str
-    entry_price: float
-    stop_loss: float | None
-    target_price: float | None
+class DecisionStartedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    opportunity_id: str
+    timestamp: str
+
+
+class ConfidenceCalculatedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    opportunity_id: str
     confidence: float
+    timestamp: str
+
+
+
+class RecommendationCreatedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    opportunity_id: str
+    recommendation: str
+    confidence: float
+    quality: str
+    timestamp: str
+
+
+class RecommendationRejectedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    opportunity_id: str
     reason: str
+    timestamp: str
+
+
+class DecisionCompletedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    session_id: str
+    opportunity_id: str
+    recommendation: str
+    confidence: float
+    timestamp: str
+
+
+# ── Event Classes ──────────────────────────────────────────────────────────
+
+class DecisionStarted(DomainEvent):
+    """Emitted when decision engine evaluation starts."""
+    session_id: str
+    opportunity_id: str
+    timestamp: str
+
+    event_name: str = Field(default="DecisionStarted")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = DecisionStartedPayload(
+            **{k: values[k] for k in DecisionStartedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class ConfidenceCalculated(DomainEvent):
+    """Emitted when decision engine confidence score is resolved."""
+    session_id: str
+    opportunity_id: str
+    confidence: float
+    timestamp: str
+
+    event_name: str = Field(default="ConfidenceCalculated")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ConfidenceCalculatedPayload(
+            **{k: values[k] for k in ConfidenceCalculatedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+
+class RecommendationCreated(DomainEvent):
+    """Emitted when a new trade recommendation is successfully produced."""
+    session_id: str
+    opportunity_id: str
+    recommendation: str
+    confidence: float
+    quality: str
+    timestamp: str
 
     event_name: str = Field(default="RecommendationCreated")
     source_module: str = Field(default=_SOURCE_MODULE)
@@ -93,12 +117,11 @@ class RecommendationCreated(DomainEvent):
 
 
 class RecommendationRejected(DomainEvent):
-    """Emitted when a recommendation is rejected (e.g., low confidence)."""
-
-    symbol: str
-    direction: str
-    rejection_reason: str
-    confidence: float
+    """Emitted when decision engine rejects an opportunity."""
+    session_id: str
+    opportunity_id: str
+    reason: str
+    timestamp: str
 
     event_name: str = Field(default="RecommendationRejected")
     source_module: str = Field(default=_SOURCE_MODULE)
@@ -112,33 +135,13 @@ class RecommendationRejected(DomainEvent):
         return values
 
 
-class ConfidenceCalculated(DomainEvent):
-    """Emitted when the confidence score for a trade idea is calculated."""
-
-    symbol: str
-    confidence_score: float
-    factors: list[str]
-    weight_map: dict[str, float]
-
-    event_name: str = Field(default="ConfidenceCalculated")
-    source_module: str = Field(default=_SOURCE_MODULE)
-
-    @model_validator(mode="before")
-    @classmethod
-    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
-        values["payload"] = ConfidenceCalculatedPayload(
-            **{k: values[k] for k in ConfidenceCalculatedPayload.model_fields if k in values},
-        ).model_dump()
-        return values
-
-
 class DecisionCompleted(DomainEvent):
-    """Emitted when the decision module finishes its analysis."""
-
-    symbol: str
-    decision: str
+    """Emitted when decision evaluation wraps up."""
+    session_id: str
+    opportunity_id: str
+    recommendation: str
     confidence: float
-    reasons: list[str]
+    timestamp: str
 
     event_name: str = Field(default="DecisionCompleted")
     source_module: str = Field(default=_SOURCE_MODULE)

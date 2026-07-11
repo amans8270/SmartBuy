@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing_extensions import Annotated
 
+from backend.app.api.dependencies import CurrentUserIdDep
 from backend.app.api.responses import APIResponse
 from backend.app.core.dependency_injection.container import Container, get_container
 from backend.app.modules.ai_governor.domain.enums import AIOperationalState
@@ -41,6 +42,7 @@ async def get_pending_approval(container: ContainerDep) -> APIResponse:
 @router.post("/{correlation_id}/approve", response_model=APIResponse)
 async def approve_trade(
     correlation_id: UUID,
+    user_id: CurrentUserIdDep,
     container: ContainerDep,
 ) -> APIResponse:
     """Approve the pending trade workflow, initiating market broker execution."""
@@ -64,7 +66,7 @@ async def approve_trade(
         correlation_id=correlation_id,
         approval_request_id=context.workflow_id,
         symbol=symbol,
-        approved_by=DEFAULT_USER_ID,
+        approved_by=user_id,
         approved_at=datetime.now(UTC),
     )
     await container.event_publisher.publish(event)
@@ -78,6 +80,7 @@ async def approve_trade(
 @router.post("/{correlation_id}/reject", response_model=APIResponse)
 async def reject_trade(
     correlation_id: UUID,
+    user_id: CurrentUserIdDep,
     container: ContainerDep,
 ) -> APIResponse:
     """Reject the pending trade workflow, aborting the setup."""
@@ -101,7 +104,7 @@ async def reject_trade(
         correlation_id=correlation_id,
         approval_request_id=context.workflow_id,
         symbol=symbol,
-        rejected_by=DEFAULT_USER_ID,
+        rejected_by=user_id,
         rejection_reason="Manual rejection by user",
         rejected_at=datetime.now(UTC),
     )

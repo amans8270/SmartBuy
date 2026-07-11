@@ -1,27 +1,32 @@
-"""Position API router."""
+"""Position API router with endpoints for active positions, history, timeline, metrics, and manual exits."""
 
 from uuid import UUID
-
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from typing_extensions import Annotated
+import structlog
 
 from backend.app.core.dependency_injection.container import Container, get_container
-from backend.app.modules.position.domain.entities import ActivePosition
+from backend.app.modules.position.domain.entities import (
+    ActivePosition,
+    PnLMetrics,
+    PositionMetrics,
+    PositionTimelineItem,
+)
+from backend.app.modules.position.services.pnl_engine import PnLEngine
+
+logger = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/position", tags=["position"])
 ContainerDep = Annotated[Container, Depends(get_container)]
 
 
-@router.get("/active", response_model=ActivePosition)
-async def get_active_position(container: ContainerDep) -> ActivePosition:
-    """Return the current active position."""
-    position = container.position_manager.get_active_position()
-    if position is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No active position",
-        )
-    return position
+@router.get("/current", response_model=Optional[ActivePosition])
+async def get_current_position(container: ContainerDep) -> Optional[ActivePosition]:
+    """Retrieve the current active position if it exists."""
+    # Ensure coordinator loaded state
+    coordinator = container.position_coordinator
+    return coordinator.get_active_position()
 
 
 @router.get("/history", response_model=list[ActivePosition])
@@ -30,22 +35,72 @@ async def get_position_history(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> list[ActivePosition]:
-    """Return closed positions, paginated."""
-    return await container.position_repository.get_closed_positions(
-        limit=limit, offset=offset
+    """Retrieve historical closed positions."""
+    return await container.position_repository.get_closed_positions(limit=limit, offset=offset)
+
+
+@router.get("/pnl", response_model=Optional[PnLMetrics])
+async def get_position_pnl(container: ContainerDep) -> Optional[PnLMetrics]:
+    """Retrieve live calculated P&L metrics for the active position."""
+    coordinator = container.position_coordinator
+    active = coordinator.get_active_position()
+    if not active:
+        return None
+    return PnLEngine.calculate_metrics(active)
+
+
+@router.get("/timeline", response_model=list[PositionTimelineItem])
+async def get_position_timeline(
+    container: ContainerDep,
+    position_id: Optional[UUID] = None,
+) -> list[PositionTimelineItem]:
+    """Retrieve event timelines for a specific position (defaults to the active position)."""
+    pid = position_id
+    if not pid:
+        coordinator = container.position_coordinator
+        active = coordinator.get_active_position()
+        if not active:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No active position found to fetch timeline.",
+            )
+        pid = active.position_id
+
+    return await container.position_repository.get_timeline(pid)
+
+
+@router.get("/metrics", response_model=Optional[PositionMetrics])
+async def get_position_metrics(container: ContainerDep) -> Optional[PositionMetrics]:
+    """Retrieve the latest options Greeks and bid/ask metrics for the active position."""
+    coordinator = container.position_coordinator
+    active = coordinator.get_active_position()
+    if not active:
+        return None
+    return await container.position_repository.get_latest_metrics(active.position_id)
+
+
+@router.post("/manual-exit", status_code=status.HTTP_200_OK)
+async def post_manual_exit(container: ContainerDep) -> dict[str, str]:
+    """Triggers an immediate manual exit evaluation and order placement."""
+    coordinator = container.position_coordinator
+    active = coordinator.get_active_position()
+    if not active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active position to exit.",
+        )
+
+    # Trigger exit recommendations using manual flag
+    # Let the coordinator handle evaluation and order routing
+    # We will simulate a manual tick trigger
+    await coordinator.on_tick_received(
+        TickReceived(
+            correlation_id=active.correlation_id,
+            symbol=active.symbol,
+            price=active.current_price,
+            metadata={"manual_exit_requested": True},  # Pass manual flag in metadata
+        )
     )
 
-
-@router.get("/{position_id}", response_model=ActivePosition)
-async def get_position(
-    position_id: UUID,
-    container: ContainerDep,
-) -> ActivePosition:
-    """Retrieve a specific position by ID."""
-    position = await container.position_repository.get(position_id)
-    if position is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Position not found: {position_id}",
-        )
-    return position
+    logger.info("manual_exit_triggered_via_api", position_id=str(active.position_id))
+    return {"message": f"Manual exit triggered for position {active.position_id}"}

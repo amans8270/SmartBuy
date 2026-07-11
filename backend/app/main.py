@@ -4,9 +4,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response
+from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from backend.app.api.v1 import api_router
+from backend.app.api.v1 import api_router, auth_api_router
 from backend.app.api.v1.websocket import ws_router
 from backend.app.core.config.settings import Settings, get_settings
 from backend.app.core.dependency_injection.container import Container
@@ -51,7 +52,17 @@ def create_application(settings: Settings | None = None) -> FastAPI:
         request_id_header=resolved_settings.request_id_header,
         correlation_id_header=resolved_settings.correlation_id_header,
     )
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     register_exception_handlers(application, resolved_settings)
+    # Public auth routes (no JWT required)
+    application.include_router(auth_api_router, prefix=resolved_settings.api_v1_prefix)
+    # Protected routes (JWT required)
     application.include_router(api_router, prefix=resolved_settings.api_v1_prefix)
 
     # Register WebSocket router

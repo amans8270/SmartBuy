@@ -191,3 +191,159 @@ class PositionUpdated(DomainEvent):
             **{k: values[k] for k in PositionUpdatedPayload.model_fields if k in values},
         ).model_dump()
         return values
+
+
+class PnLUpdatedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    position_id: UUID
+    unrealized_pnl: float
+    realized_pnl: float
+    pnl_percent: float
+    r_multiple: float
+
+
+class PnLUpdated(DomainEvent):
+    position_id: UUID
+    unrealized_pnl: float
+    realized_pnl: float
+    pnl_percent: float
+    r_multiple: float
+
+    event_name: str = Field(default="PnLUpdated")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = PnLUpdatedPayload(
+            **{k: values[k] for k in PnLUpdatedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class TrailingActivatedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    position_id: UUID
+    atr: float
+    volatility: float
+    initial_sl: float
+    new_sl: float
+
+
+class TrailingActivated(DomainEvent):
+    position_id: UUID
+    atr: float
+    volatility: float
+    initial_sl: float
+    new_sl: float
+
+    event_name: str = Field(default="TrailingActivated")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = TrailingActivatedPayload(
+            **{k: values[k] for k in TrailingActivatedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class ScaleInRequestedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    position_id: UUID
+    added_qty: int
+    execution_request_id: UUID
+    price: float
+
+
+class ScaleInRequested(DomainEvent):
+    position_id: UUID
+    added_qty: int
+    execution_request_id: UUID
+    price: float
+
+    event_name: str = Field(default="ScaleInRequested")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ScaleInRequestedPayload(
+            **{k: values[k] for k in ScaleInRequestedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class ExitRecommendedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    position_id: UUID
+    exit_trigger: str
+    reason: str
+
+
+class ExitRecommended(DomainEvent):
+    position_id: UUID
+    exit_trigger: str
+    reason: str
+
+    event_name: str = Field(default="ExitRecommended")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ExitRecommendedPayload(
+            **{k: values[k] for k in ExitRecommendedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class BrokerPositionUpdatedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    symbol: str
+    quantity: int
+    average_price: float
+
+
+class BrokerPositionUpdated(DomainEvent):
+    symbol: str
+    quantity: int
+    average_price: float
+
+    event_name: str = Field(default="BrokerPositionUpdated")
+    source_module: str = Field(default="broker")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = BrokerPositionUpdatedPayload(
+            **{k: values[k] for k in BrokerPositionUpdatedPayload.model_fields if k in values},
+        ).model_dump()
+        return values
+
+
+class BrokerOrderUpdatedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    broker_order_id: str
+    status: str
+    filled_quantity: int
+    price: float
+
+
+class BrokerOrderUpdated(DomainEvent):
+    broker_order_id: str
+    status: str
+    filled_quantity: int
+    price: float
+
+    event_name: str = Field(default="BrokerOrderUpdated")
+    source_module: str = Field(default="broker")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = BrokerOrderUpdatedPayload(
+            **{k: values[k] for k in BrokerOrderUpdatedPayload.model_fields if k in values},
+        ).model_dump()
+        return values

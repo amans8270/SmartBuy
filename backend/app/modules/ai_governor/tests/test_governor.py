@@ -153,10 +153,11 @@ async def test_governor_on_decision_completed() -> None:
     from backend.app.shared.events.decision import DecisionCompleted
     event = DecisionCompleted(
         correlation_id=correlation_id,
-        symbol="NIFTY",
-        decision="BUY_CE",
+        session_id=str(uuid4()),
+        opportunity_id=str(uuid4()),
+        recommendation="BUY_CE",
         confidence=75.0,
-        reasons=[],
+        timestamp="2026-07-10T10:00:00Z",
     )
 
     await gov.on_decision_completed(event)
@@ -227,10 +228,11 @@ async def test_governor_on_decision_completed_missing_context() -> None:
     from backend.app.shared.events.decision import DecisionCompleted
     event = DecisionCompleted(
         correlation_id=uuid4(),
-        symbol="NIFTY",
-        decision="BUY_CE",
+        session_id=str(uuid4()),
+        opportunity_id=str(uuid4()),
+        recommendation="BUY_CE",
         confidence=75.0,
-        reasons=[],
+        timestamp="2026-07-10T10:00:00Z",
     )
     await gov.on_decision_completed(event)
 
@@ -299,10 +301,11 @@ async def test_governor_on_decision_completed_rec_none() -> None:
     from backend.app.shared.events.decision import DecisionCompleted
     event = DecisionCompleted(
         correlation_id=correlation_id,
-        symbol="NIFTY",
-        decision="BUY_CE",
+        session_id=str(uuid4()),
+        opportunity_id=str(uuid4()),
+        recommendation="BUY_CE",
         confidence=75.0,
-        reasons=[],
+        timestamp="2026-07-10T10:00:00Z",
     )
     await gov.on_decision_completed(event)
 
@@ -373,10 +376,11 @@ async def test_governor_on_decision_completed_exception() -> None:
     from backend.app.shared.events.decision import DecisionCompleted
     event = DecisionCompleted(
         correlation_id=correlation_id,
-        symbol="NIFTY",
-        decision="BUY_CE",
+        session_id=str(uuid4()),
+        opportunity_id=str(uuid4()),
+        recommendation="BUY_CE",
         confidence=75.0,
-        reasons=[],
+        timestamp="2026-07-10T10:00:00Z",
     )
 
     with pytest.raises(Exception):

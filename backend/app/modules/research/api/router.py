@@ -1,27 +1,94 @@
-"""Research API router."""
+"""Research Department API router."""
 
 from uuid import UUID
-
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Dict, Any, List, Optional
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
 from typing_extensions import Annotated
+import structlog
 
 from backend.app.core.dependency_injection.container import Container, get_container
-from backend.app.modules.research.domain.entities import ResearchReport
+from backend.app.modules.research.domain.entities import ResearchReport, AgentStats
+
+logger = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/research", tags=["research"])
 ContainerDep = Annotated[Container, Depends(get_container)]
 
 
-@router.get("/{correlation_id}", response_model=ResearchReport)
-async def get_research_report(
-    correlation_id: UUID,
+# ── Connection Manager for WebSocket Broadcaster ───────────────────────────
+
+class ResearchConnectionManager:
+    """Manages active WebSocket connections for streaming live research session logs."""
+
+    def __init__(self) -> None:
+        self.active_connections: List[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket) -> None:
+        await websocket.accept()
+        self.active_connections.append(websocket)
+        logger.info("research_ws_client_connected", count=len(self.active_connections))
+
+    def disconnect(self, websocket: WebSocket) -> None:
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+        logger.info("research_ws_client_disconnected", count=len(self.active_connections))
+
+    async def broadcast(self, message: Dict[str, Any]) -> None:
+        disconnected = []
+        for connection in self.active_connections:
+            try:
+                await connection.send_json(message)
+            except Exception:
+                disconnected.append(connection)
+
+        for conn in disconnected:
+            self.disconnect(conn)
+
+
+ws_manager = ResearchConnectionManager()
+
+
+# ── REST API Endpoints ──────────────────────────────────────────────────────
+
+@router.get("/report/{opportunity_id}", response_model=ResearchReport)
+async def get_report(
     container: ContainerDep,
+    opportunity_id: UUID,
 ) -> ResearchReport:
-    """Retrieve the latest research report associated with a correlation ID."""
-    report = await container.research_repository.get(correlation_id)
-    if report is None:
+    """Retrieve the finalized multi-agent research report for a specific opportunity."""
+    report = await container.research_repository.get_report(opportunity_id)
+    if not report:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Research report not found for correlation ID: {correlation_id}",
+            detail=f"Research report not found for opportunity: {opportunity_id}",
         )
     return report
+
+
+@router.get("/agents/stats", response_model=Dict[str, AgentStats])
+async def get_agents_stats(container: ContainerDep) -> Dict[str, AgentStats]:
+    """Retrieve historical accuracy and precision stats for all specialized agents."""
+    return await container.research_repository.get_agent_stats()
+
+
+@router.get("/health", response_model=Dict[str, Any])
+async def get_health(container: ContainerDep) -> Dict[str, Any]:
+    """Retrieve research orchestrator and task scheduler health telemetry."""
+    return container.ai_orchestrator.health.get_health_report()
+
+
+# ── WebSocket Broadcast Endpoint ────────────────────────────────────────────
+
+@router.websocket("/ws/{session_id}")
+async def websocket_endpoint(websocket: WebSocket, session_id: str) -> None:
+    """Live broadcast socket channel streaming real-time agent execution events and findings."""
+    await ws_manager.connect(websocket)
+    try:
+        while True:
+            # Keep the socket alive
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)
+    except Exception as exc:
+        logger.warn("research_ws_endpoint_error", error=str(exc))
+        ws_manager.disconnect(websocket)

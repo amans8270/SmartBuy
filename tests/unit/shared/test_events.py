@@ -200,15 +200,14 @@ class TestRecommendationCreated:
         event = RecommendationCreated(
             correlation_id=_CID,
             source_module="decision",
-            symbol="NIFTY",
-            direction="BUY",
-            entry_price=24500.0,
-            stop_loss=24400.0,
-            target_price=24700.0,
+            session_id=str(_CID),
+            opportunity_id=str(_CID),
+            recommendation="BUY_CE",
             confidence=0.85,
-            reason="Trend alignment with momentum",
+            quality="HIGH",
+            timestamp="2026-07-10T10:00:00Z",
         )
-        assert event.payload["stop_loss"] == 24400.0
+        assert event.payload["recommendation"] == "BUY_CE"
 
 
 class TestRecommendationRejected:
@@ -216,12 +215,12 @@ class TestRecommendationRejected:
         event = RecommendationRejected(
             correlation_id=_CID,
             source_module="decision",
-            symbol="NIFTY",
-            direction="BUY",
-            rejection_reason="Low confidence",
-            confidence=0.3,
+            session_id=str(_CID),
+            opportunity_id=str(_CID),
+            reason="Low confidence",
+            timestamp="2026-07-10T10:00:00Z",
         )
-        assert event.payload["rejection_reason"] == "Low confidence"
+        assert event.payload["reason"] == "Low confidence"
 
 
 # ------------------------------------------------------------------

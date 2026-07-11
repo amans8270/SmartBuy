@@ -11,8 +11,22 @@ os.environ["SMARTBUY_REDIS_URL"] = "redis://127.0.0.1:6379/0"
 os.environ["SMARTBUY_RABBITMQ_URL"] = "amqp://guest:guest@127.0.0.1:5672/"
 
 import pytest
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 from fastapi import FastAPI
+
+@pytest.fixture(autouse=True)
+def mock_redis(request) -> AsyncMock:
+    """Mock Redis globally for all tests except Redis manager unit tests."""
+    if "test_redis_rabbitmq_managers.py" in request.node.nodeid:
+        yield
+        return
+    with patch("backend.app.core.redis.manager.RedisManager.client", new_callable=PropertyMock) as mock_prop:
+        mock_client = AsyncMock()
+        mock_client.get.return_value = None
+        mock_client.set.return_value = True
+        mock_client.delete.return_value = True
+        mock_prop.return_value = mock_client
+        yield mock_client
 
 # Mock numpy/pandas if missing
 try:
@@ -58,6 +72,11 @@ def app() -> FastAPI:
         rabbitmq_url="amqp://guest:guest@127.0.0.1:5672/",
     )
     application = create_application(settings)
+    
+    # Mock JWT authentication globally for integration tests
+    from backend.app.api.dependencies import get_current_user_id
+    from uuid import UUID
+    application.dependency_overrides[get_current_user_id] = lambda: UUID("00000000-0000-0000-0000-000000000001")
     
     # Create all tables in temp SQLite database
     async def create_tables():

@@ -155,3 +155,150 @@ class ApprovalExpired(DomainEvent):
             **{k: values[k] for k in ApprovalExpiredPayload.model_fields if k in values},
         ).model_dump()
         return values
+
+
+# New Payloads
+class ApprovalCreatedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    created_at: datetime
+
+class ApprovalPendingPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    expires_at: datetime
+
+class TradeApprovedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    approved_by: UUID
+    approved_at: datetime
+
+class TradeRejectedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    rejected_by: UUID
+    rejection_reason: str
+    rejected_at: datetime
+
+class TradeExpiredPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    expired_at: datetime
+
+class ApprovalArchivedPayload(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="ignore")
+    approval_id: UUID
+    correlation_id: UUID
+    archived_at: datetime
+
+
+# New Event classes
+class ApprovalCreated(DomainEvent):
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    created_at: datetime
+    event_name: str = Field(default="ApprovalCreated")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ApprovalCreatedPayload(
+            **{k: values[k] for k in ApprovalCreatedPayload.model_fields if k in values},
+        ).model_dump(mode="json")
+        return values
+
+class ApprovalPending(DomainEvent):
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    expires_at: datetime
+    event_name: str = Field(default="ApprovalPending")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ApprovalPendingPayload(
+            **{k: values[k] for k in ApprovalPendingPayload.model_fields if k in values},
+        ).model_dump(mode="json")
+        return values
+
+class TradeApproved(DomainEvent):
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    approved_by: UUID
+    approved_at: datetime
+    event_name: str = Field(default="TradeApproved")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = TradeApprovedPayload(
+            **{k: values[k] for k in TradeApprovedPayload.model_fields if k in values},
+        ).model_dump(mode="json")
+        return values
+
+class TradeRejected(DomainEvent):
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    rejected_by: UUID
+    rejection_reason: str
+    rejected_at: datetime
+    event_name: str = Field(default="TradeRejected")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = TradeRejectedPayload(
+            **{k: values[k] for k in TradeRejectedPayload.model_fields if k in values},
+        ).model_dump(mode="json")
+        return values
+
+class TradeExpired(DomainEvent):
+    approval_id: UUID
+    correlation_id: UUID
+    symbol: str
+    expired_at: datetime
+    event_name: str = Field(default="TradeExpired")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = TradeExpiredPayload(
+            **{k: values[k] for k in TradeExpiredPayload.model_fields if k in values},
+        ).model_dump(mode="json")
+        return values
+
+class ApprovalArchived(DomainEvent):
+    approval_id: UUID
+    correlation_id: UUID
+    archived_at: datetime
+    event_name: str = Field(default="ApprovalArchived")
+    source_module: str = Field(default=_SOURCE_MODULE)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _build_payload(cls, values: dict[str, Any]) -> dict[str, Any]:
+        values["payload"] = ApprovalArchivedPayload(
+            **{k: values[k] for k in ApprovalArchivedPayload.model_fields if k in values},
+        ).model_dump(mode="json")
+        return values
+

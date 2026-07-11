@@ -5,6 +5,19 @@ from backend.app.shared.events.approval import (
     UserApprovalRequested,
     UserApproved,
     UserRejected,
+    ApprovalCreated,
+    ApprovalPending,
+    TradeApproved,
+    TradeRejected,
+    TradeExpired,
+    ApprovalArchived,
+)
+from backend.app.shared.events.trade_review import (
+    ReviewCreated,
+    ReviewUpdated,
+    WatchSelected,
+    PaperTradeSelected,
+    ReviewExpired,
 )
 from backend.app.shared.events.constitution import (
     ConstitutionApproved,
@@ -77,7 +90,7 @@ from backend.app.shared.events.position import (
     PositionUpdated,
     StopLossMoved,
 )
-from backend.app.modules.ai.position.events import ExitRecommended
+from backend.app.shared.events.position import ExitRecommended
 
 from backend.app.shared.events.research import (
     MomentumAnalysisCompleted,

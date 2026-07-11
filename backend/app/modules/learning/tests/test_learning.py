@@ -41,6 +41,7 @@ class TestAgentEvaluator:
             entry_price=150.0,
             stop_loss=130.0,
             target_1=180.0,
+            quantity=100,
             probability_score=0.8,
             confidence_score=0.8,
             risk_reward_ratio=1.5,

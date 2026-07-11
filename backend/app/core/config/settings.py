@@ -91,6 +91,12 @@ class Settings(BaseSettings):
     learning_dataset_export_path: str = "data/learning_datasets"
     learning_metrics_rolling_days: int = Field(default=30, ge=1)
 
+    # JWT Authentication
+    jwt_secret_key: str = "CHANGE-ME-IN-PRODUCTION-USE-LONG-RANDOM-KEY"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+
     @field_validator("api_v1_prefix")
     @classmethod
     def validate_api_prefix(cls, value: str) -> str:

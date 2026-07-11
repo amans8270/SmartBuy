@@ -1,451 +1,209 @@
-"""Decision department tests."""
+"""Decision Department unit and integration tests."""
 
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4
-
+from uuid import uuid4, UUID
 import pytest
 
-from backend.app.modules.decision.domain.entities import TradeRecommendation
-from backend.app.modules.decision.services.department import DecisionDepartment
-from backend.app.modules.research.domain.entities import (
-    MomentumResult,
-    OptionsResult,
-    PriceActionResult,
-    ResearchReport,
-    TrendResult,
-)
-from backend.app.shared.events.research import ResearchCompleted
+from backend.app.modules.decision.domain.entities import DecisionReport
+from backend.app.modules.decision.domain.enums import DecisionStatus, DecisionRecommendation, TradeQuality
+from backend.app.modules.decision.domain.exceptions import ValidationException
+from backend.app.modules.decision.scoring.evidence_scoring import EvidenceScoringEngine
+from backend.app.modules.decision.scoring.trade_quality import TradeQualityEngine
+from backend.app.modules.decision.probability.probability_engine import HistoricalProbabilityEngine
+from backend.app.modules.decision.recommendation.recommendation_engine import RecommendationEngine
+from backend.app.modules.decision.explanation.explanation_generator import ExplanationGenerator
+from backend.app.modules.decision.validator.decision_validator import DecisionValidator
+from backend.app.modules.decision.validator.report_builder import DecisionReportBuilder
+from backend.app.modules.decision.services.decision_coordinator import DecisionCoordinator
 
 
-def create_mock_report(bias: str) -> ResearchReport:
-    """Create a mock research report for testing."""
-    trend_dir = "BULLISH" if bias == "BULLISH" else ("BEARISH" if bias == "BEARISH" else "NEUTRAL")
-    ema_align = "bullish" if bias == "BULLISH" else ("bearish" if bias == "BEARISH" else "neutral")
-    pcr_val = 1.3 if bias == "BULLISH" else (0.7 if bias == "BEARISH" else 1.0)
-
-    return ResearchReport(
-        correlation_id=uuid4(),
-        overall_bias=bias,  # type: ignore[arg-type]
-        confidence_score=75.0,
-        trend_analysis=TrendResult(direction=trend_dir, strength=50.0, ema_alignment=ema_align),
-        momentum_analysis=MomentumResult(rsi_value=55.0, macd_signal=0.1, overbought_oversold="NORMAL"),
-        options_analysis=OptionsResult(pcr_value=pcr_val, max_pain=24000.0, oi_concentration="puts"),
-        price_action_analysis=PriceActionResult(structure=trend_dir, nearest_support=23900.0, nearest_resistance=24100.0),
-        supporting_evidence=[],
-        conflicting_evidence=[],
+def test_evidence_scoring_engine() -> None:
+    engine = EvidenceScoringEngine()
+    
+    score = engine.calculate_evidence_score(
+        research_confidence=90.0,
+        debate_strength=80.0,
+        strategy_score=95.0,
+        market_quality=85.0,
+        liquidity=75.0,
+        historical_reliability=0.90,
     )
+    assert 80.0 <= score <= 99.0
 
 
-@pytest.mark.asyncio
-async def test_decision_wait_on_neutral_research() -> None:
-    """Validate that when overall bias is NEUTRAL, the decision is to WAIT."""
-    opt_repo = MagicMock()
-    research_repo = MagicMock()
-    recommendation_repo = MagicMock()
-    event_publisher = MagicMock()
-    redis_manager = MagicMock()
+def test_trade_quality_engine() -> None:
+    engine = TradeQualityEngine()
+    
+    quality = engine.determine_quality(96.0, "PASSED")
+    assert quality == TradeQuality.A_PLUS
+    
+    quality = engine.determine_quality(88.0, "PASSED")
+    assert quality == TradeQuality.A
 
-    report = create_mock_report("NEUTRAL")
-    research_repo.get = AsyncMock(return_value=report)
-    recommendation_repo.save = AsyncMock()
-    event_publisher.publish = AsyncMock()
-
-    dept = DecisionDepartment(
-        rabbitmq_manager=MagicMock(),
-        dead_letter_repository=MagicMock(),
-        settings=MagicMock(),
-        redis_manager=redis_manager,
-        option_chain_repository=opt_repo,
-        research_repository=research_repo,
-        recommendation_repository=recommendation_repo,
-        event_publisher=event_publisher,
-    )
-
-    event = ResearchCompleted(
-        correlation_id=report.correlation_id,
-        symbol="NIFTY",
-        analyses_completed=["trend"],
-        overall_signal="NEUTRAL",
-        overall_confidence=75.0,
-    )
-    await dept.on_research_completed(event)
-
-    assert recommendation_repo.save.called
-    saved_rec = recommendation_repo.save.call_args[0][0]
-    assert saved_rec.action == "WAIT"
-
-
-@pytest.mark.asyncio
-async def test_decision_selects_atm_ce() -> None:
-    """Validate that when overall bias is BULLISH, we select ATM CE strike (nearest 50 multiple)."""
-    opt_repo = MagicMock()
-    research_repo = MagicMock()
-    recommendation_repo = MagicMock()
-    event_publisher = MagicMock()
-    redis_manager = MagicMock()
-
-    redis_client = MagicMock()
-    redis_client.get = AsyncMock(return_value=None)
-    redis_manager.client = redis_client
-
-    chain = MagicMock()
-    chain.underlying_price = 24050.0
-    chain.pcr = 1.3
-    chain.max_pain = 24000.0
-    chain.calls = []
-    chain.puts = []
-    opt_repo.get_latest = AsyncMock(return_value=chain)
-
-    report = create_mock_report("BULLISH")
-    research_repo.get = AsyncMock(return_value=report)
-    recommendation_repo.save = AsyncMock()
-    event_publisher.publish = AsyncMock()
-
-    dept = DecisionDepartment(
-        rabbitmq_manager=MagicMock(),
-        dead_letter_repository=MagicMock(),
-        settings=MagicMock(),
-        redis_manager=redis_manager,
-        option_chain_repository=opt_repo,
-        research_repository=research_repo,
-        recommendation_repository=recommendation_repo,
-        event_publisher=event_publisher,
-    )
-
-    event = ResearchCompleted(
-        correlation_id=report.correlation_id,
-        symbol="NIFTY",
-        analyses_completed=["trend"],
-        overall_signal="BULLISH",
-        overall_confidence=75.0,
-    )
-    await dept.on_research_completed(event)
-
-    assert recommendation_repo.save.called
-    saved_rec = recommendation_repo.save.call_args[0][0]
-    assert saved_rec.action == "BUY"
-    assert saved_rec.option_type == "CE"
-    assert saved_rec.strike_price == 24050.0
-
-
-def test_stop_loss_calculation() -> None:
-    """Validate the stop loss calculation rule: SL = ATM price - 1.5 * ATR."""
-    atm_price = 150.0
-    atr = 20.0
-    stop_loss = atm_price - (1.5 * atr)
-    assert stop_loss == 120.0
+    quality = engine.determine_quality(65.0, "FAILED")
+    assert quality == TradeQuality.REJECT
 
 
 def test_probability_engine() -> None:
-    """Validate probability scoring calculations."""
-    from backend.app.modules.decision.services.probability_engine import ProbabilityEngine
-    engine = ProbabilityEngine()
-    report = create_mock_report("BULLISH")
-    score = engine.calculate_probability(report, "BUY", "CE")
-    assert score == 70.0  # 50 + 20
+    engine = HistoricalProbabilityEngine()
+    
+    # 1. Custom matching list
+    setups = [
+        {"strategy": "VWAP Bounce", "market_regime": "TRENDING_BULLISH", "is_winning_trade": True, "rr_ratio": 2.5},
+        {"strategy": "VWAP Bounce", "market_regime": "TRENDING_BULLISH", "is_winning_trade": False, "rr_ratio": 2.5},
+    ]
+    prob = engine.estimate_probability("VWAP Bounce", "TRENDING_BULLISH", 30.0, setups)
+    assert prob["win_probability"] == 0.5
+    assert prob["expected_rr"] == 2.5
 
-    # Bearish path
-    report_bearish = create_mock_report("BEARISH")
-    score_bearish = engine.calculate_probability(report_bearish, "BUY", "PE")
-    assert score_bearish == 70.0
-
-    # Overbought headwind path
-    report_ob = create_mock_report("BULLISH")
-    report_ob = report_ob.model_copy(update={
-        "momentum_analysis": report_ob.momentum_analysis.model_copy(update={"overbought_oversold": "OVERBOUGHT"})
-    })
-    score_ob = engine.calculate_probability(report_ob, "BUY", "CE")
-    assert score_ob == 55.0  # 50 + 20 - 15
+    # 2. Fallback baseline
+    prob = engine.estimate_probability("VWAP Bounce", "TRENDING_BULLISH", 30.0, [])
+    assert prob["win_probability"] == 0.72
+    assert prob["expected_rr"] == 2.2
 
 
-def test_confidence_engine() -> None:
-    """Validate confidence calculations with conflicting evidence penalty."""
-    from backend.app.modules.decision.services.confidence_engine import ConfidenceEngine
-    engine = ConfidenceEngine()
-    report = create_mock_report("BULLISH")
-    # inject conflicting evidence
-    report.conflicting_evidence.append("RSI is bearish")
-    score = engine.calculate_confidence(report)
-    assert score == 70.0  # 75 - 5
+def test_recommendation_engine() -> None:
+    engine = RecommendationEngine()
+    
+    opp = {"side": "BUY", "option": "24000 CE", "expiry": "CURRENT_WEEK"}
+    snapshot = {"LTP": 24000.0, "ATR": 40.0}
+
+    rec = engine.generate_recommendation(
+        evidence_score=90.0,
+        quality=TradeQuality.A,
+        expected_rr=2.5,
+        opportunity=opp,
+        market_snapshot=snapshot,
+    )
+    assert rec["recommendation"] == DecisionRecommendation.BUY
+    assert rec["direction"] == "LONG"
+    assert rec["stop_loss_suggestion"] == 23940.0
+    assert rec["target_suggestion"] == 24150.0
 
 
-def test_explanation_engine() -> None:
-    """Validate reasoning template generation."""
-    from backend.app.modules.decision.services.explanation_engine import ExplanationEngine
-    engine = ExplanationEngine()
-    report = create_mock_report("BULLISH")
-    reasoning = engine.generate_reasoning(report, "NIFTY", "CE", 24000.0, 120.0)
-    assert "Bullish setup detected" in reasoning
+def test_explanation_generator() -> None:
+    generator = ExplanationGenerator()
+    
+    reasons = generator.generate_explanation(
+        recommendation=DecisionRecommendation.BUY,
+        evidence_score=92.0,
+        probability=0.83,
+        contradictions=0,
+        market_regime="TRENDING_BULLISH",
+    )
+    assert len(reasons) >= 3
+    assert "92.0%" in reasons[0]
 
-    # Bearish explanation
-    report_bearish = create_mock_report("BEARISH")
-    reasoning_bearish = engine.generate_reasoning(report_bearish, "NIFTY", "PE", 24000.0, 120.0)
-    assert "Bearish setup detected" in reasoning_bearish
+
+def test_decision_validator() -> None:
+    validator = DecisionValidator()
+    
+    inputs = {
+        "research_report": {},
+        "debate_report": {},
+        "opportunity": {},
+        "strategy": "",
+    }
+    with pytest.raises(ValidationException):
+        validator.validate_preconditions(inputs)
+
+    with pytest.raises(ValidationException):
+        validator.validate_recommendation("BUY", 120.0)
 
 
 @pytest.mark.asyncio
-async def test_decision_router() -> None:
-    """Validate decision REST API router."""
-    from fastapi import HTTPException
-    from backend.app.modules.decision.api.router import get_trade_recommendation
-
-    correlation_id = uuid4()
-    mock_rec = MagicMock()
-    container = MagicMock()
-    container.recommendation_repository.get = AsyncMock(return_value=mock_rec)
-
-    res = await get_trade_recommendation(correlation_id, container)
-    assert res == mock_rec
-
-    # Test 404 path
-    container.recommendation_repository.get = AsyncMock(return_value=None)
-    with pytest.raises(HTTPException):
-        await get_trade_recommendation(correlation_id, container)
-
-
-@pytest.mark.asyncio
-async def test_decision_department_bearish_flow_redis() -> None:
-    """Validate decision flow for BEARISH reports, calculating PE strikes and fetching ATR from Redis."""
-    from uuid import uuid4
-    from datetime import date, datetime, UTC
-    from backend.app.modules.market_data.domain.entities import OptionChainData, OptionData
-    from backend.app.modules.decision.services.department import DecisionDepartment
-    from backend.app.shared.events.research import ResearchCompleted
-
-    opt_repo = MagicMock()
-    research_repo = MagicMock()
-    recommendation_repo = MagicMock()
-    event_publisher = MagicMock()
-    redis_manager = MagicMock()
-
-    # Mock Redis client get to return invalid-json to trigger exception path
-    redis_client = MagicMock()
-    redis_client.get = AsyncMock(return_value="invalid-json")
-    redis_manager.client = redis_client
-
-    # Mock Option Chain for PE matching strike 24000
-    mock_chain = OptionChainData(
-        symbol="NIFTY",
-        expiry=date(2026, 7, 10),
-        strike_prices=[24000.0],
-        calls=[],
-        puts=[OptionData(strike=24000.0, pe_price=120.0, pe_oi=1000, ce_price=0.0, ce_oi=0, ce_volume=0, pe_volume=100)],
-        snapshot_timestamp=datetime.now(UTC),
-        underlying_price=24010.0,  # rounds to 24000
-        pcr=0.5,
-        atm_strike=24000.0,
-    )
-    opt_repo.get_latest = AsyncMock(return_value=mock_chain)
-
-    report = create_mock_report("BEARISH")
-    research_repo.get = AsyncMock(return_value=report)
-    recommendation_repo.save = AsyncMock()
-    event_publisher.publish = AsyncMock()
-
-    dept = DecisionDepartment(
-        rabbitmq_manager=MagicMock(),
-        dead_letter_repository=MagicMock(),
-        settings=MagicMock(),
-        redis_manager=redis_manager,
-        option_chain_repository=opt_repo,
-        research_repository=research_repo,
-        recommendation_repository=recommendation_repo,
-        event_publisher=event_publisher,
-    )
-
-    event = ResearchCompleted(
-        correlation_id=report.correlation_id,
-        symbol="NIFTY",
-        analyses_completed=["trend"],
-        overall_signal="BEARISH",
-        overall_confidence=75.0,
-    )
-    await dept.on_research_completed(event)
-
-    assert recommendation_repo.save.called
-    saved_rec = recommendation_repo.save.call_args[0][0]
-    assert saved_rec.action == "BUY"
-    assert saved_rec.option_type == "PE"
-    assert saved_rec.strike_price == 24000.0
-    assert saved_rec.entry_price == 120.0
-    assert saved_rec.stop_loss == 90.0
-    assert saved_rec.target_1 == 165.0
-
-
-@pytest.mark.asyncio
-async def test_recommendation_repository() -> None:
-    """Validate recommendation repository save and get operations."""
-    from backend.app.modules.decision.repositories.recommendation_repository import (
-        RecommendationRepository,
-    )
-    from backend.app.modules.decision.domain.entities import TradeRecommendation
-
-    db_manager = MagicMock()
-    session = AsyncMock()
-    db_manager.session = MagicMock(return_value=session)
-    session.__aenter__ = AsyncMock(return_value=session)
-    session.__aexit__ = AsyncMock(return_value=None)
-
-    repo = RecommendationRepository(db_manager)
-    rec = TradeRecommendation(
-        correlation_id=uuid4(),
-        action="BUY",
-        symbol="NIFTY",
-        option_type="CE",
-        strike_price=24000.0,
-        entry_price=150.0,
-        stop_loss=120.0,
-        target_1=195.0,
-        quantity=1,
-        probability_score=75.0,
-        confidence_score=70.0,
-        risk_reward_ratio=1.5,
-        reasoning="Bullish setup",
-        key_factors=["Factor 1"],
-    )
-
-    await repo.save(rec)
-    assert session.add.called
-    assert session.commit.called
-
-    # Test get
-    mock_record = MagicMock()
-    mock_record.recommendation_id = rec.recommendation_id
-    mock_record.correlation_id = rec.correlation_id
-    mock_record.action = "BUY"
-    mock_record.symbol = "NIFTY"
-    mock_record.option_type = "CE"
-    mock_record.strike_price = 24000.0
-    mock_record.entry_price = 150.0
-    mock_record.stop_loss = 120.0
-    mock_record.target_1 = 195.0
-    mock_record.target_2 = None
-    mock_record.quantity = 1
-    mock_record.probability_score = 75.0
-    mock_record.confidence_score = 70.0
-    mock_record.risk_reward_ratio = 1.5
-    mock_record.reasoning = "Bullish setup"
-    mock_record.key_factors = ["Factor 1"]
-    mock_record.created_at = rec.created_at
-
-    result_mock = MagicMock()
-    result_mock.scalar_one_or_none = MagicMock(return_value=mock_record)
-    session.execute = AsyncMock(return_value=result_mock)
-
-    fetched = await repo.get(rec.correlation_id)
-    assert fetched is not None
-    assert fetched.action == "BUY"
-
-
-@pytest.mark.asyncio
-async def test_decision_department_on_research_completed_report_none() -> None:
-    """Validate early exit on research completion if research report is missing."""
-    from backend.app.modules.decision.services.department import DecisionDepartment
-    from backend.app.shared.events.research import ResearchCompleted
-
-    opt_repo = MagicMock()
-    research_repo = MagicMock()
-    research_repo.get = AsyncMock(return_value=None)
-    recommendation_repo = MagicMock()
-    event_publisher = MagicMock()
-
-    dept = DecisionDepartment(
-        rabbitmq_manager=MagicMock(),
-        dead_letter_repository=MagicMock(),
-        settings=MagicMock(),
-        redis_manager=MagicMock(),
-        option_chain_repository=opt_repo,
-        research_repository=research_repo,
-        recommendation_repository=recommendation_repo,
-        event_publisher=event_publisher,
-    )
-
-    event = ResearchCompleted(
-        correlation_id=uuid4(),
-        symbol="NIFTY",
-        analyses_completed=["trend"],
-        overall_signal="BULLISH",
-        overall_confidence=75.0,
-    )
-    await dept.on_research_completed(event)
-    assert not recommendation_repo.save.called
-
-
-@pytest.mark.asyncio
-async def test_decision_department_on_research_completed_exception() -> None:
-    """Validate exception handling on research completion."""
-    from backend.app.modules.decision.services.department import DecisionDepartment
-    from backend.app.shared.events.research import ResearchCompleted
-
-    opt_repo = MagicMock()
-    research_repo = MagicMock()
-    # Raise exception
-    research_repo.get = AsyncMock(side_effect=Exception("Database connection error"))
-    recommendation_repo = MagicMock()
-    event_publisher = MagicMock()
-
-    dept = DecisionDepartment(
-        rabbitmq_manager=MagicMock(),
-        dead_letter_repository=MagicMock(),
-        settings=MagicMock(),
-        redis_manager=MagicMock(),
-        option_chain_repository=opt_repo,
-        research_repository=research_repo,
-        recommendation_repository=recommendation_repo,
-        event_publisher=event_publisher,
-    )
-
-    event = ResearchCompleted(
-        correlation_id=uuid4(),
-        symbol="NIFTY",
-        analyses_completed=["trend"],
-        overall_signal="BULLISH",
-        overall_confidence=75.0,
-    )
-    with pytest.raises(Exception):
-        await dept.on_research_completed(event)
-
-
-@pytest.mark.asyncio
-async def test_decision_department_chain_none() -> None:
-    """Validate decision flow when option chain is missing (None)."""
-    from backend.app.modules.decision.services.department import DecisionDepartment
-    from backend.app.shared.events.research import ResearchCompleted
-
-    opt_repo = MagicMock()
-    opt_repo.get_latest = AsyncMock(return_value=None)
-    research_repo = MagicMock()
-    report = create_mock_report("BULLISH")
-    research_repo.get = AsyncMock(return_value=report)
-    recommendation_repo = MagicMock()
-    recommendation_repo.save = AsyncMock()
-    event_publisher = MagicMock()
-    event_publisher.publish = AsyncMock()
-    redis_manager = MagicMock()
+async def test_decision_coordinator() -> None:
+    rabbitmq = MagicMock()
+    dlq = MagicMock()
+    settings = MagicMock()
+    
+    repo = MagicMock()
+    repo.save_session = AsyncMock()
+    repo.update_session_status = AsyncMock()
+    repo.save_decision_report = AsyncMock()
+    repo.log_recommendation_history = AsyncMock()
+    repo.log_decision_event = AsyncMock()
+    repo.update_decision_statistics = AsyncMock()
+    
+    event_pub = MagicMock()
+    event_pub.publish = AsyncMock()
+    
+    redis_mgr = MagicMock()
     redis_client = MagicMock()
     redis_client.get = AsyncMock(return_value=None)
-    redis_manager.client = redis_client
+    redis_client.set = AsyncMock()
+    redis_mgr.client = redis_client
 
-    dept = DecisionDepartment(
-        rabbitmq_manager=MagicMock(),
-        dead_letter_repository=MagicMock(),
-        settings=MagicMock(),
-        redis_manager=redis_manager,
-        option_chain_repository=opt_repo,
-        research_repository=research_repo,
-        recommendation_repository=recommendation_repo,
-        event_publisher=event_publisher,
+    coordinator = DecisionCoordinator(
+        rabbitmq_manager=rabbitmq,
+        dead_letter_repository=dlq,
+        settings=settings,
+        decision_repository=repo,
+        event_publisher=event_pub,
+        redis_manager=redis_mgr,
     )
 
-    event = ResearchCompleted(
-        correlation_id=report.correlation_id,
-        symbol="NIFTY",
-        analyses_completed=["trend"],
-        overall_signal="BULLISH",
-        overall_confidence=75.0,
+    opp_id = uuid4()
+    research = {"overall_research_confidence": 92.0, "supporting_evidence": []}
+    debate = {"consensus": {"debate_outcome": "PASSED", "debate_strength": 85.0, "contradictions": 0}}
+    snapshot = {"LTP": 24000.0, "ATR": 40.0, "MarketQuality": 85.0, "LiquidityScore": 80.0, "Volatility": 45.0}
+    opportunity = {"side": "BUY", "score": 90.0, "option": "24000 CE", "expiry": "CURRENT_WEEK"}
+
+    report = await coordinator.execute_evaluation(
+        opportunity_id=opp_id,
+        research_report=research,
+        debate_report=debate,
+        market_snapshot=snapshot,
+        market_regime="TRENDING_BULLISH",
+        strategy="VWAP Bounce",
+        opportunity=opportunity,
     )
-    await dept.on_research_completed(event)
-    assert recommendation_repo.save.called
-    saved_rec = recommendation_repo.save.call_args[0][0]
-    assert saved_rec.strike_price == 24000.0  # nearest 50 step for rounded 24000.0 ltp
-    assert saved_rec.entry_price == 150.0  # default fallback premium price when chain is None
+
+    assert isinstance(report, DecisionReport)
+    assert coordinator.health.get_health_report()["status"] == "HEALTHY"
+
+
+def test_api_endpoints() -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from backend.app.modules.decision.api.router import router as decision_router
+    from backend.app.core.dependency_injection.container import get_container
+    
+    app = FastAPI()
+    app.include_router(decision_router)
+    
+    opp_id = uuid4()
+    report = DecisionReport(
+        decision_id=uuid4(),
+        recommendation=DecisionRecommendation.BUY,
+        confidence=90.0,
+        quality=TradeQuality.A,
+        probability=0.83,
+        expected_rr=2.4,
+        reasoning=[],
+        timestamp=datetime.now(timezone.utc),
+        direction="LONG",
+        expected_holding_time="30m",
+        expiry="CURRENT_WEEK",
+        strike="24000 CE",
+        entry_zone="0.0",
+        stop_loss_suggestion=0.0,
+        target_suggestion=0.0,
+    )
+    
+    mock_container = MagicMock()
+    mock_container.decision_coordinator._cache.get_latest_recommendation = AsyncMock(return_value=report.model_dump())
+    mock_container.decision_repository.get_decision_statistics = AsyncMock(return_value={})
+    
+    app.dependency_overrides[get_container] = lambda: mock_container
+    
+    client = TestClient(app)
+    
+    # 1. GET /decision/current-decision
+    res = client.get("/decision/current-decision")
+    assert res.status_code == 200
+    
+    # 2. GET /decision/statistics
+    res = client.get("/decision/statistics")
+    assert res.status_code == 200

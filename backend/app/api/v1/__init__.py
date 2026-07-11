@@ -1,10 +1,13 @@
 """Version 1 API routing assembly."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from backend.app.api.v1 import approval, system, workflow
+from backend.app.api.dependencies import get_current_user_id
+from backend.app.api.v1 import system, workflow
+from backend.app.modules.approval.api.router import router as approval_router
 from backend.app.modules.ai_governor.api.router import router as ai_router
 from backend.app.modules.analytics.api.router import router as analytics_router
+from backend.app.modules.auth.api.router import router as auth_router
 from backend.app.modules.broker.api.router import router as broker_router
 from backend.app.modules.constitution.api.router import router as constitution_router
 from backend.app.modules.decision.api.router import router as decision_router
@@ -22,12 +25,20 @@ from backend.app.modules.risk.api.router import router as risk_router
 from backend.app.modules.settings.api.router import router as settings_router
 from backend.app.modules.strategy_engine.api.router import router as strategies_router
 from backend.app.modules.trade_journal.api.router import router as journal_router
+from backend.app.modules.trade_review.api.router import router as trade_review_router
 
-api_router = APIRouter()
+# Auth router is public — include it BEFORE the protected api_router
+# so its endpoints are NOT guarded by the JWT dependency.
+auth_api_router = APIRouter()
+auth_api_router.include_router(auth_router, tags=["Auth"])
+
+# Protected router — every route below requires a valid JWT.
+api_router = APIRouter(dependencies=[Depends(get_current_user_id)])
 
 # System & Core
 api_router.include_router(system.router, tags=["System"])
-api_router.include_router(approval.router, prefix="/approval", tags=["Approval"])
+api_router.include_router(approval_router, tags=["Approval"])
+api_router.include_router(trade_review_router, tags=["Trade Review"])
 api_router.include_router(workflow.router, prefix="/workflow", tags=["Workflow"])
 
 # Modules
