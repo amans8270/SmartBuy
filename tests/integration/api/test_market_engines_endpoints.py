@@ -92,27 +92,35 @@ def test_indicator_endpoints(app: FastAPI) -> None:
     with TestClient(app) as client:
         container = app.state.container
 
-        # Mock candle repository with enough candles
-        start_time = datetime(2026, 7, 10, 9, 30, tzinfo=UTC)
-        fake_candles = [
-            Candle(
-                symbol="NIFTY",
-                timeframe="1M",
-                open=100.0,
-                high=102.0,
-                low=98.0,
-                close=101.0,
-                volume=500,
-                timestamp=start_time + datetime_timedelta(minutes=i),
-            )
-            for i in range(100)
-        ]
-        container.candle_repository.get_recent = AsyncMock(return_value=fake_candles)
+        from datetime import timedelta as datetime_timedelta
+        from backend.app.modules.indicator_engine.schemas.entities import (
+            IndicatorSet,
+            IndicatorValue,
+            TrendIndicators,
+            MomentumIndicators,
+            VolumeIndicators,
+            VolatilityIndicators,
+            LiquidityIndicators,
+        )
 
-        # Mock Redis client on both container and indicator service
-        fake_redis = FakeRedis()
-        container.redis_manager._client = fake_redis
-        container.indicator_engine_service._redis_manager._client = fake_redis
+        now = datetime(2026, 7, 10, 9, 30, tzinfo=UTC)
+        ema9_val = IndicatorValue(name="EMA_9", value=101.5, timestamp=now, symbol="NIFTY", timeframe="1M")
+        rsi_val = IndicatorValue(name="RSI", value=55.0, timestamp=now, symbol="NIFTY", timeframe="1M")
+
+        canned_set = IndicatorSet(
+            symbol="NIFTY",
+            timeframe="1M",
+            timestamp=now,
+            trend=TrendIndicators(),
+            momentum=MomentumIndicators(),
+            volume=VolumeIndicators(),
+            volatility=VolatilityIndicators(),
+            liquidity=LiquidityIndicators(),
+            indicators={"EMA_9": ema9_val, "RSI": rsi_val},
+        )
+
+        # Mock calculate_all on the service — avoids Redis/DB/computation
+        container.indicator_engine_service.calculate_all = AsyncMock(return_value=canned_set)
 
         # 1. Get all indicators
         res = client.get("/api/v1/indicators/NIFTY/1M")
@@ -124,6 +132,7 @@ def test_indicator_endpoints(app: FastAPI) -> None:
         res = client.get("/api/v1/indicators/NIFTY/1M/RSI")
         assert res.status_code == 200
         assert res.json()["name"] == "RSI"
+
 
 
 def test_market_regime_endpoints(app: FastAPI) -> None:

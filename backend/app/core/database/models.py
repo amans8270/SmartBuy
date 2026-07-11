@@ -4,9 +4,23 @@ from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, Date, DateTime, Float, Index, Integer, String, Text, UniqueConstraint, Uuid, func
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import Boolean, Date, DateTime, Float, Index, Integer, JSON, String, Text, UniqueConstraint, Uuid, func
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class JSONB(TypeDecorator):
+    """Dialect-aware JSON column: uses PostgreSQL JSONB in production; falls back to JSON for SQLite in tests."""
+
+    impl = JSON
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        if dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import JSONB as PG_JSONB
+            return dialect.type_descriptor(PG_JSONB())
+        return dialect.type_descriptor(JSON())
+
 
 
 class Base(DeclarativeBase):
@@ -313,12 +327,83 @@ class MarketRegimeRecord(Base):
     timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
     regime: Mapped[str] = mapped_column(String(64), nullable=False)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True, default=100.0)
+    quality: Mapped[str | None] = mapped_column(String(8), nullable=True, default="B")
+    risk: Mapped[str | None] = mapped_column(String(32), nullable=True, default="MEDIUM")
+    trend_strength: Mapped[str | None] = mapped_column(String(32), nullable=True, default="NONE")
+    momentum: Mapped[str | None] = mapped_column(String(32), nullable=True, default="NONE")
+    liquidity: Mapped[str | None] = mapped_column(String(32), nullable=True, default="GOOD")
     metadata_: Mapped[dict[str, Any]] = mapped_column(
         "metadata",
         JSONB,
         nullable=False,
         default=dict,
     )
+
+
+class RegimeHistoryRecord(Base):
+    """Historical trace of all regime transitions."""
+
+    __tablename__ = "regime_history"
+    __table_args__ = (
+        Index("ix_regime_history_symbol_timeframe_timestamp", "symbol", "timeframe", "timestamp"),
+    )
+
+    history_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    old_regime: Mapped[str] = mapped_column(String(64), nullable=False)
+    new_regime: Mapped[str] = mapped_column(String(64), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RegimeConfidenceRecord(Base):
+    """Historical trace of regime classification confidence scores."""
+
+    __tablename__ = "regime_confidence"
+    __table_args__ = (
+        Index("ix_regime_confidence_symbol_timeframe_timestamp", "symbol", "timeframe", "timestamp"),
+    )
+
+    confidence_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class RegimeEventRecord(Base):
+    """Regime transition/event auditing log."""
+
+    __tablename__ = "regime_events"
+    __table_args__ = (
+        Index("ix_regime_events_symbol_timeframe_timestamp", "symbol", "timeframe", "timestamp"),
+    )
+
+    event_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class MarketQualityHistoryRecord(Base):
+    """Historical log of composite market quality metrics."""
+
+    __tablename__ = "market_quality_history"
+    __table_args__ = (
+        Index("ix_market_quality_history_symbol_timeframe_timestamp", "symbol", "timeframe", "timestamp"),
+    )
+
+    quality_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(32), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(8), nullable=False)
+    score: Mapped[float] = mapped_column(Float, nullable=False)
+    grade: Mapped[str] = mapped_column(String(8), nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
 
 
 class ResearchReportRecord(Base):
@@ -742,6 +827,117 @@ class StrategySignalRecord(Base):
         nullable=False,
         default=lambda: datetime.now(UTC),
     )
+
+
+class StrategyRegistryRecord(Base):
+    """Trading strategy definition repository database."""
+
+    __tablename__ = "strategy_registry"
+    __table_args__ = (
+        Index("ix_strategy_registry_name", "name"),
+    )
+
+    strategy_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    supported_instruments: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    supported_timeframes: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    supported_market_regimes: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    entry_conditions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    exit_conditions: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    min_market_quality: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    min_confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    min_liquidity: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    min_trend_strength: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    allowed_sessions: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    risk_profile: Mapped[str] = mapped_column(String(32), nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="ENABLED")
+    configuration_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class StrategyVersionRecord(Base):
+    """Historical versioning database for strategy rule revisions."""
+
+    __tablename__ = "strategy_versions"
+    __table_args__ = (
+        Index("ix_strategy_versions_strategy_id_version", "strategy_id", "version"),
+    )
+
+    version_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    strategy_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    rules_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class StrategyConfigurationRecord(Base):
+    """Runtime strategy overrides and parameters configuration."""
+
+    __tablename__ = "strategy_configuration"
+
+    config_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    strategy_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, unique=True)
+    parameters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
+class StrategyEvaluationRecord(Base):
+    """Telemetry log of all strategy eligibility evaluations."""
+
+    __tablename__ = "strategy_evaluations"
+    __table_args__ = (
+        Index("ix_strategy_evaluations_strategy_id_timestamp", "strategy_id", "timestamp"),
+    )
+
+    evaluation_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    strategy_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    strategy_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    eligible: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    score: Mapped[float] = mapped_column(Float, nullable=False)
+    reasons: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class StrategyRankingRecord(Base):
+    """Snapshots of ranked eligible strategy lists."""
+
+    __tablename__ = "strategy_rankings"
+    __table_args__ = (
+        Index("ix_strategy_rankings_timestamp", "timestamp"),
+    )
+
+    ranking_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    rankings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)  # List of {strategy_id, score, priority}
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class StrategyEventRecord(Base):
+    """Audit events log generated by Strategy Intelligence Engine."""
+
+    __tablename__ = "strategy_events"
+    __table_args__ = (
+        Index("ix_strategy_events_event_type_timestamp", "event_type", "timestamp"),
+    )
+
+    event_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class NotificationRecord(Base):

@@ -1,4 +1,4 @@
-"""Strategy engine domain enums."""
+"""Strategy Engine domain enums."""
 
 from enum import StrEnum
 
@@ -18,3 +18,22 @@ class LogicOperator(StrEnum):
     """Logical operators for grouping conditions."""
     AND = "AND"
     OR = "OR"
+
+
+class TradingSession(StrEnum):
+    """NSE trading sessions based on IST."""
+    OPENING = "OPENING"
+    MORNING_TREND = "MORNING_TREND"
+    MID_SESSION = "MID_SESSION"
+    LUNCH = "LUNCH"
+    AFTERNOON = "AFTERNOON"
+    CLOSING = "CLOSING"
+    POST_MARKET = "POST_MARKET"
+    EXPIRY_SESSION = "EXPIRY_SESSION"
+
+
+class StrategyStatus(StrEnum):
+    """Trading strategy operational status."""
+    ENABLED = "ENABLED"
+    DISABLED = "DISABLED"
+    TESTING = "TESTING"

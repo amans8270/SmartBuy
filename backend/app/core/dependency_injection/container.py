@@ -50,7 +50,9 @@ from backend.app.modules.market_data.services import (
 from backend.app.modules.market_data.integrations.mock_feed import MockMarketFeed
 from backend.app.modules.indicator_engine.services import IndicatorEngineService
 from backend.app.modules.market_regime.repositories import RegimeRepository
-from backend.app.modules.market_regime.services import RegimeDetector
+from backend.app.modules.market_regime.services import RegimeDetector, RegimeCoordinator
+
+
 
 # AI Organization Foundation imports
 from backend.app.modules.research.repositories.research_repository import ResearchRepository
@@ -287,6 +289,19 @@ class Container:
             redis_manager=self.redis_manager,
             event_publisher=self.event_publisher,
         )
+        self.regime_coordinator = RegimeCoordinator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            candle_repository=self.candle_repository,
+            regime_repository=self.regime_repository,
+            redis_manager=self.redis_manager,
+            event_publisher=self.event_publisher,
+            market_data_service=self.market_data_service,
+            indicator_engine_service=self.indicator_engine_service,
+        )
+        self.event_bus.register_subscriber("market_regime", self.regime_coordinator)
+
 
         # AI Organization Foundation: Research Department
         self.research_repository = ResearchRepository(self.database_manager)
@@ -560,8 +575,12 @@ class Container:
             state_machine=self.state_machine,
             position_manager=self.position_manager,
             event_publisher=self.event_publisher,
+            redis_manager=self.redis_manager,
+            market_data_service=self.market_data_service,
         )
+        self.strategy_coordinator = self.strategy_engine
         self.event_bus.register_subscriber("strategy_engine", self.strategy_engine)
+
 
         # Phase 12: Notification Module
         self.notification_ws_manager = ConnectionManager()

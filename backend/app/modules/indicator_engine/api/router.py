@@ -22,6 +22,49 @@ router = APIRouter(prefix="/indicators", tags=["indicators"])
 ContainerDep = Annotated[Container, Depends(get_container)]
 
 
+@router.get("/{symbol}/{timeframe}", response_model=IndicatorSet)
+async def get_indicators_for_symbol(
+    symbol: str,
+    timeframe: str,
+    container: ContainerDep,
+) -> IndicatorSet:
+    """Return all calculated indicators for a symbol/timeframe (path-param style).
+
+    Example: GET /indicators/NIFTY/1M
+    """
+    try:
+        return await container.indicator_engine_service.calculate_all(symbol, timeframe)
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/{symbol}/{timeframe}/{indicator_name}", response_model=IndicatorValue)
+async def get_single_indicator(
+    symbol: str,
+    timeframe: str,
+    indicator_name: str,
+    container: ContainerDep,
+) -> IndicatorValue:
+    """Return a single indicator value for a symbol/timeframe.
+
+    Example: GET /indicators/NIFTY/1M/RSI
+    """
+    try:
+        indicator_set = await container.indicator_engine_service.calculate_all(symbol, timeframe)
+        name_upper = indicator_name.upper()
+        value = indicator_set.indicators.get(name_upper)
+        if value is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Indicator '{indicator_name}' not found for {symbol}/{timeframe}",
+            )
+        return value
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
 @router.get("/latest-indicators", response_model=IndicatorSet)
 async def get_latest_indicators(
     symbol: str,
@@ -33,6 +76,8 @@ async def get_latest_indicators(
         return await container.indicator_engine_service.calculate_all(symbol, timeframe)
     except Exception as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
 
 
 @router.get("/history", response_model=list[IndicatorValue])
