@@ -175,6 +175,26 @@ class PositionManager(EventSubscriber):
     @handle(OrderFilled)
     async def on_order_filled(self, event: OrderFilled) -> None:
         """Initialize active position when entry order fills."""
+        # Exit fills are handled via BrokerOrderUpdated while EXITING
+        if self._active_position is not None and self._active_position.status in (
+            PositionStatus.EXITING,
+            PositionStatus.EXIT_PENDING,
+            PositionStatus.EXIT_TRIGGERED,
+        ):
+            # Treat as exit fill path via broker order update shape
+            from backend.app.shared.events.position import BrokerOrderUpdated
+
+            await self.on_broker_order_updated(
+                BrokerOrderUpdated(
+                    correlation_id=event.correlation_id,
+                    broker_order_id=str(getattr(event, "order_id", event.correlation_id)),
+                    status="FILLED",
+                    filled_quantity=event.filled_quantity,
+                    price=event.filled_price,
+                )
+            )
+            return
+
         # Enforce Single Active Position Rule
         active_exists = self._active_position is not None
         if not active_exists:
@@ -186,9 +206,15 @@ class PositionManager(EventSubscriber):
             option_type = "PE" if event.symbol.upper().endswith("PE") else "CE"
             strike_price = 0.0
 
-            # Default SL at 15% and Target at 20%
-            sl = event.filled_price * 0.85
-            target = event.filled_price * 1.20
+            # Prefer recommendation SL/target from event metadata; fallback 15%/20%
+            meta = event.metadata if isinstance(getattr(event, "metadata", None), dict) else {}
+            sl = float(meta.get("stop_loss") or 0.0) or event.filled_price * 0.85
+            target = float(meta.get("target_1") or meta.get("target_price") or 0.0) or event.filled_price * 1.20
+            # Safety: long premium SL must be below entry
+            if sl >= event.filled_price:
+                sl = event.filled_price * 0.85
+            if target <= event.filled_price:
+                target = event.filled_price * 1.20
 
             new_position = ActivePosition(
                 correlation_id=event.correlation_id,
@@ -566,6 +592,7 @@ class PositionManager(EventSubscriber):
                     message=f"Position closed. Exit price: {closed.exit_price}. PnL: {closed.pnl}.",
                 )
 
+                closed = closed.model_copy(update={"pnl": (closed.exit_price - closed.entry_price) * closed.quantity})
                 await safe_await(
                     self._pub.publish_closed,
                     position_id=closed.position_id,
@@ -578,12 +605,33 @@ class PositionManager(EventSubscriber):
                     pnl=closed.pnl,
                     pnl_pct=closed.pnl_percent,
                 )
+                await self._update_daily_pnl(float(closed.pnl or 0.0))
 
                 await position_ws_broadcaster.broadcast_closed(closed)
                 logger.info("position_closed_successfully", position_id=str(closed.position_id))
 
             except Exception as exc:
                 logger.error("closing_position_failed", error=str(exc))
+
+    async def _update_daily_pnl(self, pnl: float) -> None:
+        """Accumulate realized PnL into Redis for RiskDepartment daily loss gate."""
+        try:
+            from datetime import date
+
+            redis_mgr = None
+            if self._cache is not None:
+                redis_mgr = getattr(self._cache, "_redis", None) or getattr(
+                    self._cache, "_redis_manager", None
+                )
+            if redis_mgr is None:
+                return
+            client = redis_mgr.client
+            key = f"risk:daily_pnl:{date.today().isoformat()}"
+            raw = await client.get(key)
+            current = float(raw.decode() if isinstance(raw, bytes) else raw) if raw else 0.0
+            await client.set(key, str(current + pnl))
+        except Exception as exc:
+            logger.warning("daily_pnl_update_failed", error=str(exc), pnl=pnl)
 
     @handle(BrokerPositionUpdated)
     async def on_broker_position_updated(self, event: BrokerPositionUpdated) -> None:
@@ -615,6 +663,9 @@ class PositionManager(EventSubscriber):
                     message="Position closed (Broker reported 0 quantity sync).",
                 )
 
+                closed = closed.model_copy(
+                    update={"pnl": (closed.exit_price - closed.entry_price) * closed.quantity}
+                )
                 await safe_await(
                     self._pub.publish_closed,
                     position_id=closed.position_id,
@@ -627,6 +678,7 @@ class PositionManager(EventSubscriber):
                     pnl=closed.pnl,
                     pnl_pct=closed.pnl_percent,
                 )
+                await self._update_daily_pnl(float(closed.pnl or 0.0))
 
                 await position_ws_broadcaster.broadcast_closed(closed)
 

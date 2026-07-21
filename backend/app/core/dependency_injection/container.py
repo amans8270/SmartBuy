@@ -373,11 +373,17 @@ class Container:
         self.event_bus.register_subscriber("market_regime", self.regime_coordinator)
 
 
-        # AI Organization Foundation: Research Department
+        # Research repository shared by ResearchDepartment + AIOrchestrator
         self.research_repository = ResearchRepository(self.database_manager)
+        self.recommendation_repository = RecommendationRepository(self.database_manager)
+        self.agent_score_repository = AgentScoreRepository(self.database_manager)
+        self.prompt_registry = PromptRegistry(self.agent_score_repository)
+
+        # Keep legacy ResearchDepartment available for direct ResearchRequested flows,
+        # but do NOT register it on the bus — AIOrchestrator owns the "research" queue.
         self.research_department = ResearchDepartment(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
+            dead_letter_repository=self.dead_letter_repository,
             settings=self.settings,
             redis_manager=self.redis_manager,
             candle_repository=self.candle_repository,
@@ -385,30 +391,11 @@ class Container:
             research_repository=self.research_repository,
             event_publisher=self.event_publisher,
         )
-        self.event_bus.register_subscriber("research", self.research_department)
-
-        # AI Organization Foundation: Decision Department
-        self.recommendation_repository = RecommendationRepository(self.database_manager)
-        self.agent_score_repository = AgentScoreRepository(self.database_manager)
-        self.prompt_registry = PromptRegistry(self.agent_score_repository)
-        self.decision_coordinator = DecisionCoordinator(
-            rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
-            settings=self.settings,
-            redis_manager=self.redis_manager,
-            option_chain_repository=self.option_chain_repository,
-            research_repository=self.research_repository,
-            recommendation_repository=self.recommendation_repository,
-            event_publisher=self.event_publisher,
-            llm_client=self.llm_client,
-            prompt_registry=self.prompt_registry,
-        )
-        self.event_bus.register_subscriber("decision", self.decision_coordinator)
 
         # AI Organization Foundation: AI Governor orchestrator
         self.governor_service = Governor(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
+            dead_letter_repository=self.dead_letter_repository,
             settings=self.settings,
             redis_manager=self.redis_manager,
             state_machine=self.state_machine,
@@ -702,11 +689,10 @@ class Container:
         )
         self.event_bus.register_subscriber("trade_opportunity", self.opportunity_coordinator)
 
-        # Phase 11.75: AI Orchestrator & Research Department
-        self.research_repository = ResearchRepository(self.database_manager)
+        # Phase 11.75: AI Orchestrator owns the research event queue
         self.ai_orchestrator = AIOrchestrator(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
+            dead_letter_repository=self.dead_letter_repository,
             settings=self.settings,
             research_repository=self.research_repository,
             event_publisher=self.event_publisher,
@@ -719,7 +705,7 @@ class Container:
         self.debate_repository = DebateRepository(self.database_manager)
         self.debate_coordinator = DebateCoordinator(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
+            dead_letter_repository=self.dead_letter_repository,
             settings=self.settings,
             debate_repository=self.debate_repository,
             event_publisher=self.event_publisher,
@@ -728,15 +714,21 @@ class Container:
         )
         self.event_bus.register_subscriber("debate_engine", self.debate_coordinator)
 
-        # Phase 11.95: Decision Department
+        # Phase 11.95: Single DecisionCoordinator (no dual registration overwrite)
         self.decision_repository = DecisionRepository(self.database_manager)
         self.decision_coordinator = DecisionCoordinator(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
+            dead_letter_repository=self.dead_letter_repository,
             settings=self.settings,
             decision_repository=self.decision_repository,
             event_publisher=self.event_publisher,
             redis_manager=self.redis_manager,
+            option_chain_repository=self.option_chain_repository,
+            research_repository=self.research_repository,
+            recommendation_repository=self.recommendation_repository,
+            llm_client=self.llm_client,
+            prompt_registry=self.prompt_registry,
+            debate_repository=self.debate_repository,
         )
         self.event_bus.register_subscriber("decision", self.decision_coordinator)
 
@@ -883,6 +875,12 @@ class Container:
         """Return process uptime in seconds."""
 
         return (datetime.now(UTC) - self.started_at).total_seconds()
+
+    @property
+    def governor(self) -> Governor:
+        """Alias used by workflow/approval API routes."""
+
+        return self.governor_service
 
     async def startup(self) -> None:
         """Start infrastructure managers and mock feeds when configured to fail fast."""

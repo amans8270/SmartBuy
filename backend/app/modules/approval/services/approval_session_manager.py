@@ -60,6 +60,8 @@ class ApprovalSessionManager:
         self._card_builder = card_builder
         self._position_manager = position_manager
         self._broker_connection = broker_connection
+        # Core EventPublisher is attached to ApprovalPublisher as _publisher
+        self._core_event_publisher = getattr(publisher, "_publisher", None)
 
     async def create_session(
         self,
@@ -266,6 +268,47 @@ class ApprovalSessionManager:
                 symbol=symbol,
                 approved_by=trader_id,
             )
+
+            # Forward to Execution department (critical pipeline link)
+            try:
+                from backend.app.shared.events.execution import ExecutionRequested
+
+                card = session.trade_card
+                qty = 0
+                entry = 0.0
+                stop = 0.0
+                direction = "BUY"
+                if card is not None:
+                    qty = int(getattr(card, "quantity", 0) or getattr(card, "position_size", 0) or 0)
+                    entry = float(getattr(card, "entry_price", 0.0) or 0.0)
+                    stop = float(getattr(card, "stop_loss", 0.0) or 0.0)
+                    direction = str(getattr(card, "direction", None) or getattr(card, "side", None) or "BUY")
+                if session.risk_summary:
+                    qty = qty or int(getattr(session.risk_summary, "calculated_quantity", 0) or 0)
+                    if hasattr(session.risk_summary, "model_dump"):
+                        rs = session.risk_summary.model_dump()
+                        qty = qty or int(rs.get("calculated_quantity") or rs.get("quantity") or 0)
+                if qty <= 0:
+                    qty = 50
+                if self._core_event_publisher is not None:
+                    await self._core_event_publisher.publish(
+                        ExecutionRequested(
+                            correlation_id=session.correlation_id,
+                            symbol=symbol,
+                            direction=direction,
+                            quantity=qty,
+                            entry_price=entry,
+                            stop_loss=stop,
+                        )
+                    )
+                else:
+                    logger.error("approval_missing_core_event_publisher", approval_id=str(approval_id))
+            except Exception as exc:
+                logger.error(
+                    "approval_execution_request_failed",
+                    approval_id=str(approval_id),
+                    error=str(exc),
+                )
 
             # Broadcast WebSocket
             await approval_ws_manager.broadcast_event(

@@ -15,8 +15,9 @@ class DailyLossTracker:
         Returns:
             (passed, daily_used, daily_remaining, message)
         """
-        daily_used = abs(realized_pnl_today)
-        daily_remaining = max_daily_loss - daily_used
+        # Only realized losses count against the daily limit; profits free capacity.
+        daily_used = max(0.0, -float(realized_pnl_today))
+        daily_remaining = max(0.0, max_daily_loss - daily_used)
 
         if daily_used + potential_max_loss > max_daily_loss:
             return (

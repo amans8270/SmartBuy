@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+:root {
+  --background: #05070d;
+  --foreground: #e8eef7;
+  --muted: #8b9bb4;
+  --panel: #0b1220;
+  --panel-2: #0a101c;
+  --border: rgba(103, 232, 249, 0.14);
+  --accent: #22d3ee;
+  --profit: #4ade80;
+  --loss: #fb7185;
+  --warn: #fbbf24;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-panel: var(--panel);
+  --color-accent: var(--accent);
+  --color-profit: var(--profit);
+  --color-loss: var(--loss);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(34, 211, 238, 0.35);
+  color: white;
+}
+
+/* Scrollbars */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(34, 211, 238, 0.25);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Jarvis / HUD cinematic layers */
+.jarvis-grid {
+  background-image:
+    linear-gradient(rgba(34, 211, 238, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, black 20%, transparent 75%);
+}
+
+.jarvis-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(255, 255, 255, 0.035) 3px
+  );
+}
+
+.jarvis-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 40%,
+    rgba(0, 0, 0, 0.55) 100%
+  );
+}
+
+@keyframes jarvis-orb-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes jarvis-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes jarvis-core-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes jarvis-link-blink {
+  0%,
+  100% {
+    opacity: 0.15;
+    box-shadow: 0 0 4px rgba(34, 211, 238, 0.2);
+  }
+  40% {
+    opacity: 1;
+    box-shadow:
+      0 0 12px rgba(34, 211, 238, 0.95),
+      0 0 28px rgba(34, 211, 238, 0.55);
+  }
+  55% {
+    opacity: 0.35;
+  }
+  70% {
+    opacity: 0.95;
+    box-shadow:
+      0 0 10px rgba(103, 232, 249, 0.9),
+      0 0 22px rgba(34, 211, 238, 0.45);
+  }
+}
+
+@keyframes jarvis-dash-orbit {
+  to {
+    stroke-dashoffset: -220;
+  }
+}
+
+@keyframes jarvis-ring-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes jarvis-sweep {
+  0% {
+    transform: rotate(0deg);
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: rotate(360deg);
+    opacity: 0.15;
+  }
+}
+
+@keyframes jarvis-node-travel {
+  0% {
+    offset-distance: 0%;
+    opacity: 0.2;
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0.2;
+  }
+}
+
+.jarvis-orb-pulse {
+  animation: jarvis-orb-pulse 2.8s ease-in-out infinite;
+}
+
+.jarvis-ring-spin {
+  animation: jarvis-ring-spin 10s linear infinite;
+}
+
+.jarvis-ring-spin-rev {
+  animation: jarvis-ring-spin 16s linear infinite reverse;
+}
+
+.jarvis-core-pulse {
+  animation: jarvis-core-pulse 1.8s ease-in-out infinite;
+}
+
+.jarvis-link-blink {
+  animation: jarvis-link-blink 1.4s ease-in-out infinite;
+}
+
+.jarvis-ring-breathe {
+  animation: jarvis-ring-breathe 2.2s ease-in-out infinite;
+}
+
+.jarvis-dash-orbit {
+  animation: jarvis-dash-orbit 2.8s linear infinite;
+}
+
+.jarvis-sweep {
+  animation: jarvis-sweep 4s linear infinite;
+}
+
+.jarvis-node-travel {
+  animation: jarvis-node-travel 3.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .jarvis-orb-pulse,
+  .jarvis-ring-spin,
+  .jarvis-ring-spin-rev,
+  .jarvis-core-pulse,
+  .jarvis-link-blink,
+  .jarvis-ring-breathe,
+  .jarvis-dash-orbit,
+  .jarvis-sweep,
+  .jarvis-node-travel {
+    animation: none !important;
+  }
+}

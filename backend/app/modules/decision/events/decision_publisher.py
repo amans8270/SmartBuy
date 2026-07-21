@@ -1,15 +1,16 @@
 """Publisher for Decision Department events."""
 
-from uuid import UUID, uuid4
 from datetime import datetime, timezone
+from uuid import UUID
+
 import structlog
 
 from backend.app.core.events.publisher import EventPublisher
 from backend.app.shared.events.decision import (
+    DecisionCompleted,
     DecisionStarted,
     RecommendationCreated,
     RecommendationRejected,
-    DecisionCompleted,
 )
 
 logger = structlog.get_logger(__name__)
@@ -21,12 +22,18 @@ class DecisionPublisher:
     def __init__(self, event_publisher: EventPublisher) -> None:
         self._event_publisher = event_publisher
 
-    async def publish_started(self, session_id: UUID, opportunity_id: UUID) -> None:
+    async def publish_started(
+        self,
+        session_id: UUID,
+        opportunity_id: UUID,
+        *,
+        correlation_id: UUID | None = None,
+    ) -> None:
         """Publish DecisionStarted event."""
-        correlation_id = uuid4()
+        cid = correlation_id or opportunity_id
         await self._event_publisher.publish(
             DecisionStarted(
-                correlation_id=correlation_id,
+                correlation_id=cid,
                 session_id=str(session_id),
                 opportunity_id=str(opportunity_id),
                 timestamp=datetime.now(timezone.utc).isoformat(),
@@ -40,12 +47,14 @@ class DecisionPublisher:
         recommendation: str,
         confidence: float,
         quality: str,
+        *,
+        correlation_id: UUID | None = None,
     ) -> None:
         """Publish RecommendationCreated event."""
-        correlation_id = uuid4()
+        cid = correlation_id or opportunity_id
         await self._event_publisher.publish(
             RecommendationCreated(
-                correlation_id=correlation_id,
+                correlation_id=cid,
                 session_id=str(session_id),
                 opportunity_id=str(opportunity_id),
                 recommendation=recommendation,
@@ -55,12 +64,19 @@ class DecisionPublisher:
             )
         )
 
-    async def publish_recommendation_rejected(self, session_id: UUID, opportunity_id: UUID, reason: str) -> None:
+    async def publish_recommendation_rejected(
+        self,
+        session_id: UUID,
+        opportunity_id: UUID,
+        reason: str,
+        *,
+        correlation_id: UUID | None = None,
+    ) -> None:
         """Publish RecommendationRejected event."""
-        correlation_id = uuid4()
+        cid = correlation_id or opportunity_id
         await self._event_publisher.publish(
             RecommendationRejected(
-                correlation_id=correlation_id,
+                correlation_id=cid,
                 session_id=str(session_id),
                 opportunity_id=str(opportunity_id),
                 reason=reason,
@@ -74,12 +90,14 @@ class DecisionPublisher:
         opportunity_id: UUID,
         recommendation: str,
         confidence: float,
+        *,
+        correlation_id: UUID | None = None,
     ) -> None:
-        """Publish final DecisionCompleted event."""
-        correlation_id = uuid4()
+        """Publish final DecisionCompleted event with stable correlation_id."""
+        cid = correlation_id or opportunity_id
         await self._event_publisher.publish(
             DecisionCompleted(
-                correlation_id=correlation_id,
+                correlation_id=cid,
                 session_id=str(session_id),
                 opportunity_id=str(opportunity_id),
                 recommendation=recommendation,
@@ -87,4 +105,9 @@ class DecisionPublisher:
                 timestamp=datetime.now(timezone.utc).isoformat(),
             )
         )
-        logger.info("decision_completed_event_published", opportunity_id=opportunity_id, recommendation=recommendation)
+        logger.info(
+            "decision_completed_event_published",
+            opportunity_id=str(opportunity_id),
+            correlation_id=str(cid),
+            recommendation=recommendation,
+        )

@@ -1,0 +1,147 @@
+import { apiRequest } from "@/lib/api/client";
+import type {
+  ActivePosition,
+  ApprovalSession,
+  DailyRiskStatus,
+  MarketRegime,
+  NotificationItem,
+  TradeOpportunity,
+  WorkflowContext,
+} from "@/lib/api/types";
+
+export async function getWorkflowActive() {
+  return apiRequest<WorkflowContext>("/workflow/active");
+}
+
+export async function getDailyRisk() {
+  return apiRequest<DailyRiskStatus>("/risk/daily-status");
+}
+
+export async function getCurrentPosition() {
+  return apiRequest<ActivePosition | null>("/position/current");
+}
+
+export async function getPositionHistory() {
+  return apiRequest<ActivePosition[]>("/position/history");
+}
+
+export async function manualExitPosition(body?: Record<string, unknown>) {
+  return apiRequest<unknown>("/position/manual-exit", {
+    method: "POST",
+    body: body ?? {},
+  });
+}
+
+export async function getNotifications() {
+  return apiRequest<NotificationItem[]>("/notifications");
+}
+
+export async function getUnreadCount() {
+  return apiRequest<{ count: number } | number>("/notifications/unread-count");
+}
+
+export async function markNotificationRead(id: string) {
+  return apiRequest<void>(`/notifications/${id}/read`, { method: "PUT" });
+}
+
+export async function markAllNotificationsRead() {
+  return apiRequest<void>("/notifications/read-all", { method: "PUT" });
+}
+
+/** Unified Approval Center — try review current, fall back to approval pending. */
+export async function getPendingApproval(): Promise<ApprovalSession | null> {
+  try {
+    const review = await apiRequest<ApprovalSession>("/trade-review/current");
+    if (review && (review.status === "PENDING" || review.review_id || review.approval_id)) {
+      return { ...review, _source: "review" };
+    }
+  } catch {
+    /* fall through */
+  }
+  try {
+    const approval = await apiRequest<ApprovalSession>("/approval/pending");
+    if (approval) return { ...approval, _source: "approval" };
+  } catch {
+    /* none */
+  }
+  return null;
+}
+
+export async function approveTrade(session: ApprovalSession) {
+  const source = session._source;
+  if (source === "review" || session.review_id) {
+    return apiRequest<unknown>("/trade-review/approve", {
+      method: "POST",
+      body: { review_id: session.review_id ?? session.approval_id },
+    });
+  }
+  return apiRequest<unknown>("/approval/approve", {
+    method: "POST",
+    body: { approval_id: session.approval_id ?? session.review_id },
+  });
+}
+
+export async function rejectTrade(session: ApprovalSession, reason: string) {
+  const source = session._source;
+  if (source === "review" || session.review_id) {
+    return apiRequest<unknown>("/trade-review/reject", {
+      method: "POST",
+      body: {
+        review_id: session.review_id ?? session.approval_id,
+        reason,
+      },
+    });
+  }
+  return apiRequest<unknown>("/approval/reject", {
+    method: "POST",
+    body: {
+      approval_id: session.approval_id ?? session.review_id,
+      reason,
+    },
+  });
+}
+
+export async function paperTrade(session: ApprovalSession) {
+  return apiRequest<unknown>("/trade-review/paper", {
+    method: "POST",
+    body: { review_id: session.review_id ?? session.approval_id },
+  });
+}
+
+export async function watchTrade(session: ApprovalSession) {
+  return apiRequest<unknown>("/trade-review/watch", {
+    method: "POST",
+    body: { review_id: session.review_id ?? session.approval_id },
+  });
+}
+
+export async function getOpportunities() {
+  return apiRequest<TradeOpportunity[]>("/opportunities/current-opportunities");
+}
+
+export async function getRegime(symbol: string, timeframe = "5m") {
+  return apiRequest<MarketRegime>(`/market-regime/${symbol}/${timeframe}/current-regime`);
+}
+
+export async function getMarketSnapshot(symbol: string) {
+  return apiRequest<Record<string, unknown>>(`/market-data/snapshot?symbol=${encodeURIComponent(symbol)}`);
+}
+
+export async function getPaperAccount() {
+  return apiRequest<Record<string, unknown>>("/paper-trading/account");
+}
+
+export async function getSettings() {
+  return apiRequest<Record<string, Record<string, unknown>>>("/settings");
+}
+
+export async function updateSettings(category: string, values: Record<string, unknown>) {
+  return apiRequest<void>(`/settings/${category}`, {
+    method: "PUT",
+    body: values,
+  });
+}
+
+export async function getSystemHealth() {
+  return apiRequest<Record<string, unknown>>("/health");
+}

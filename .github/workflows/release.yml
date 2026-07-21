@@ -1,0 +1,87 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify version matches pyproject.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILE_VERSION="$(python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          print(data["project"]["version"])
+          PY
+          )"
+          TAG_VERSION="${{ steps.version.outputs.version }}"
+          if [[ "${FILE_VERSION}" != "${TAG_VERSION}" ]]; then
+            echo "Version mismatch: tag v${TAG_VERSION} vs pyproject.toml ${FILE_VERSION}"
+            exit 1
+          fi
+
+      - name: Build changelog
+        id: changelog
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.version.outputs.tag }}"
+          PREV="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          {
+            echo "## SmartBuy ${TAG}"
+            echo
+            if [[ -n "${PREV}" ]]; then
+              echo "Changes since \`${PREV}\`:"
+              echo
+              git log --pretty=format:"- %s (%h)" "${PREV}..${TAG}"
+            else
+              echo "Initial release."
+              echo
+              git log --pretty=format:"- %s (%h)" "${TAG}"
+            fi
+            echo
+            echo
+            echo "### Versions"
+            echo
+            echo "- Backend (\`pyproject.toml\`): \`${{ steps.version.outputs.version }}\`"
+            if [[ -f frontend/package.json ]]; then
+              FE_VERSION="$(python -c "import json; print(json.load(open('frontend/package.json'))['version'])")"
+              echo "- Frontend (\`frontend/package.json\`): \`${FE_VERSION}\`"
+            fi
+          } > RELEASE_NOTES.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: SmartBuy ${{ steps.version.outputs.tag }}
+          body_file: RELEASE_NOTES.md
+          draft: false
+          prerelease: ${{ contains(steps.version.outputs.tag, '-') }}
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

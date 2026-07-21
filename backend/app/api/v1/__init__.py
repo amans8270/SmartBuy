@@ -26,6 +26,8 @@ from backend.app.modules.settings.api.router import router as settings_router
 from backend.app.modules.strategy_engine.api.router import router as strategies_router
 from backend.app.modules.trade_journal.api.router import router as journal_router
 from backend.app.modules.trade_review.api.router import router as trade_review_router
+from backend.app.modules.trade_opportunity.api.router import router as opportunity_router
+from backend.app.modules.debate_engine.api.router import router as debate_router
 
 # Auth router is public — include it BEFORE the protected api_router
 # so its endpoints are NOT guarded by the JWT dependency.
@@ -46,7 +48,9 @@ api_router.include_router(market_router, tags=["Market Data"])
 api_router.include_router(indicator_router, tags=["Indicators"])
 api_router.include_router(regime_router, tags=["Market Regime"])
 api_router.include_router(strategies_router, tags=["Strategies"])
+api_router.include_router(opportunity_router, tags=["Trade Opportunity"])
 api_router.include_router(research_router, tags=["Research"])
+api_router.include_router(debate_router, tags=["Debate"])
 api_router.include_router(decision_router, tags=["Decision"])
 api_router.include_router(risk_router, tags=["Risk"])
 api_router.include_router(constitution_router, tags=["Constitution"])

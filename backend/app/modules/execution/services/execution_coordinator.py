@@ -18,6 +18,7 @@ from backend.app.modules.execution.repositories.execution_repository import Exec
 from backend.app.modules.execution.synchronization.sync_service import BrokerSynchronizationService
 from backend.app.shared.events.execution import ExecutionRequested
 from backend.app.shared.events.market import MarketClosed
+from backend.app.shared.events.position import ExitTriggered, ExitRecommended
 
 logger = structlog.get_logger(__name__)
 
@@ -51,19 +52,100 @@ class ExecutionCoordinator(EventSubscriber):
         """Handle human-in-the-loop manual trade approval execution triggers."""
         logger.info("execution_coordinator_received_requested", correlation_id=str(event.correlation_id))
         try:
-            # We mock the trade_id (same as correlation_id or unique)
+            direction = str(event.direction or "BUY").upper()
+            # Normalize option-style directions to broker side
+            if direction.startswith("BUY"):
+                side = "BUY"
+            elif direction.startswith("SELL"):
+                side = "SELL"
+            else:
+                side = direction
             await self._exec_mgr.execute_trade(
                 trade_id=event.correlation_id,
                 correlation_id=event.correlation_id,
                 symbol=event.symbol,
-                direction=event.direction,
-                quantity=event.quantity,
-                order_type="MARKET",  # Default market execution order type
-                price=event.entry_price,
+                direction=side,
+                quantity=int(event.quantity),
+                order_type="MARKET",
+                price=event.entry_price if event.entry_price and event.entry_price > 0 else None,
                 check_market_hours=True,
             )
         except Exception as exc:
-            logger.error("execution_coordinator_requested_processing_failed", correlation_id=str(event.correlation_id), error=str(exc))
+            logger.error(
+                "execution_coordinator_requested_processing_failed",
+                correlation_id=str(event.correlation_id),
+                error=str(exc),
+            )
+
+    @handle(ExitTriggered)
+    async def on_exit_triggered(self, event: ExitTriggered) -> None:
+        """Place market exit order when position manager signals exit (SL/target/15:20)."""
+        await self._execute_exit(
+            correlation_id=event.correlation_id,
+            symbol=event.symbol,
+            exit_price=getattr(event, "exit_price", None),
+            reason=getattr(event, "reason", None) or getattr(event, "trigger_type", "EXIT"),
+        )
+
+    @handle(ExitRecommended)
+    async def on_exit_recommended(self, event: ExitRecommended) -> None:
+        """Also honor ExitRecommended from PME publisher path."""
+        await self._execute_exit(
+            correlation_id=event.correlation_id,
+            symbol=getattr(event, "symbol", None) or "",
+            exit_price=None,
+            reason=getattr(event, "reason", None) or getattr(event, "exit_trigger", "EXIT"),
+        )
+
+    async def _execute_exit(
+        self,
+        *,
+        correlation_id: UUID,
+        symbol: str,
+        exit_price: float | None,
+        reason: str,
+    ) -> None:
+        logger.info(
+            "execution_coordinator_exit",
+            correlation_id=str(correlation_id),
+            symbol=symbol,
+            reason=reason,
+        )
+        try:
+            qty = 0
+            resolved_symbol = symbol
+            sessions = await self._repo.get_all_sessions(limit=100)
+            for session in sessions:
+                if session.correlation_id == correlation_id:
+                    if session.quantity:
+                        qty = int(session.quantity)
+                    if not resolved_symbol and getattr(session, "symbol", None):
+                        resolved_symbol = session.symbol
+                    if qty and resolved_symbol:
+                        break
+            if not resolved_symbol:
+                logger.warning("exit_missing_symbol", correlation_id=str(correlation_id), reason=reason)
+                return
+            if qty <= 0:
+                qty = 50  # last-resort lot; better than silent no-op
+
+            await self._exec_mgr.execute_trade(
+                trade_id=correlation_id,
+                correlation_id=correlation_id,
+                symbol=resolved_symbol,
+                direction="SELL",
+                quantity=qty,
+                order_type="MARKET",
+                price=float(exit_price) if exit_price else None,
+                check_market_hours=False,  # force square-off even near close
+                has_active_position=True,
+            )
+        except Exception as exc:
+            logger.error(
+                "execution_coordinator_exit_failed",
+                correlation_id=str(correlation_id),
+                error=str(exc),
+            )
 
     @handle(BrokerOrderUpdated)
     async def on_broker_order_updated(self, event: BrokerOrderUpdated) -> None:
