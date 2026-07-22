@@ -51,3 +51,6 @@ htmlcov/
 
 # Runtime scratch
 tmp/
+
+# FastAPI Cloud local link config (optional; contains app id)
+.fastapicloud/

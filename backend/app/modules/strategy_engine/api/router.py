@@ -222,6 +222,12 @@ async def get_health(container: ContainerDep) -> Dict[str, Any]:
 @router.websocket("/ws/{symbol}")
 async def websocket_endpoint(websocket: WebSocket, symbol: str) -> None:
     """Live broadcast socket channel streaming eligible strategies, scores, and rankings."""
+    from fastapi import status as ws_status
+    from backend.app.api.v1.websocket import verify_ws_token
+
+    if not verify_ws_token(websocket):
+        await websocket.close(code=ws_status.WS_1008_POLICY_VIOLATION)
+        return
     await ws_manager.connect(websocket)
     try:
         while True:

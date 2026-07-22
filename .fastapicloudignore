@@ -1,0 +1,24 @@
+# Keep deploy payload small (backend-only)
+frontend/
+docs/
+infra/
+tests/
+.kilo/
+.zcode/
+.github/
+*.md
+!README.md
+.env
+.env.*
+.git/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+htmlcov/
+**/__pycache__/
+**/*.pyc
+**/*.db
+tmp/
+node_modules/
+.next/

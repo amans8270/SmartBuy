@@ -62,6 +62,7 @@ class TokenService:
                 token,
                 self._settings.jwt_secret_key,
                 algorithms=[self._settings.jwt_algorithm],
+                options={"require": ["exp", "iat", "sub", "token_type"]},
             )
             return TokenPayload(**payload)
         except JWTError:

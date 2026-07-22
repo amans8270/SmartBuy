@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 import structlog
 
+from backend.app.api.dependencies import TraderUserDep
 from backend.app.modules.trade_review.domain.exceptions import ReviewException
 from backend.app.modules.trade_review.schemas.schemas import (
     ApproveRequest,
@@ -124,15 +125,14 @@ async def get_workspace_by_id(
 @router.post("/approve", status_code=status.HTTP_200_OK)
 async def approve_trade(
     req: ApproveRequest,
+    user: TraderUserDep,
     action_service=Depends(get_action_service),
 ):
     """Trader manual action: approve live market order execution."""
     try:
-        # Default mock trader ID
-        trader_id = UUID("11111111-1111-1111-1111-111111111111")
         await action_service.approve_review(
             review_id=req.review_id,
-            trader_id=trader_id,
+            trader_id=user.id,
             trader_ip=req.trader_ip,
         )
         return {"status": "SUCCESS", "message": "Manual approval accepted"}
@@ -143,15 +143,15 @@ async def approve_trade(
 @router.post("/reject", status_code=status.HTTP_200_OK)
 async def reject_trade(
     req: RejectRequest,
+    user: TraderUserDep,
     action_service=Depends(get_action_service),
 ):
     """Trader manual action: reject trade recommendation."""
     try:
-        trader_id = UUID("11111111-1111-1111-1111-111111111111")
         await action_service.reject_review(
             review_id=req.review_id,
             reason=req.reason,
-            trader_id=trader_id,
+            trader_id=user.id,
             trader_ip=req.trader_ip,
         )
         return {"status": "SUCCESS", "message": "Manual rejection accepted"}
@@ -162,14 +162,14 @@ async def reject_trade(
 @router.post("/watch", status_code=status.HTTP_200_OK)
 async def watch_trade(
     req: WatchRequest,
+    user: TraderUserDep,
     action_service=Depends(get_action_service),
 ):
     """Trader manual action: route recommendation to watch-only virtual tracking."""
     try:
-        trader_id = UUID("11111111-1111-1111-1111-111111111111")
         await action_service.watch_review(
             review_id=req.review_id,
-            trader_id=trader_id,
+            trader_id=user.id,
             trader_ip=req.trader_ip,
         )
         return {"status": "SUCCESS", "message": "Watch-only selection accepted"}
@@ -180,14 +180,14 @@ async def watch_trade(
 @router.post("/paper", status_code=status.HTTP_200_OK)
 async def paper_trade(
     req: PaperRequest,
+    user: TraderUserDep,
     action_service=Depends(get_action_service),
 ):
     """Trader manual action: route trade recommendation to virtual paper trading engine."""
     try:
-        trader_id = UUID("11111111-1111-1111-1111-111111111111")
         await action_service.paper_review(
             review_id=req.review_id,
-            trader_id=trader_id,
+            trader_id=user.id,
             trader_ip=req.trader_ip,
         )
         return {"status": "SUCCESS", "message": "Paper trade selection accepted"}

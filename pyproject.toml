@@ -7,10 +7,10 @@ name = "smartbuy"
 version = "0.1.0"
 description = "SmartBuy modular monolith backend foundation."
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.12"
 authors = [{ name = "SmartBuy" }]
 dependencies = [
-    "fastapi>=0.115.0",
+    "fastapi[standard]>=0.115.0",
     "uvicorn[standard]>=0.32.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.6.0",
@@ -27,8 +27,18 @@ dependencies = [
     "opentelemetry-instrumentation-sqlalchemy>=0.49b0",
     "python-dotenv>=1.0.1",
     "python-jose[cryptography]>=3.3.0",
-    "passlib[bcrypt]>=1.7.4",
+    "bcrypt>=4.0.0",
+    "cryptography>=43.0.0",
     "python-multipart>=0.0.18",
+    "numpy>=2.0.0",
+    "pandas>=2.2.0",
+    "httpx>=0.28.0",
+    "google-generativeai>=0.8.0",
+    "groq>=0.11.0",
+    "langchain-core>=0.3.0",
+    "langchain-google-genai>=2.0.0",
+    "langchain-groq>=0.2.0",
+    "protobuf>=5.29.0,<6.0.0",
 ]
 
 [project.optional-dependencies]
@@ -72,3 +82,6 @@ exclude_lines = [
 [tool.black]
 line-length = 100
 target-version = ["py313"]
+
+[tool.fastapi]
+entrypoint = "backend.app.main:app"

@@ -383,7 +383,7 @@ class Container:
         # but do NOT register it on the bus — AIOrchestrator owns the "research" queue.
         self.research_department = ResearchDepartment(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_repository,
+            dead_letter_repository=self.dead_letter_queue_repository,
             settings=self.settings,
             redis_manager=self.redis_manager,
             candle_repository=self.candle_repository,
@@ -395,7 +395,7 @@ class Container:
         # AI Organization Foundation: AI Governor orchestrator
         self.governor_service = Governor(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_repository,
+            dead_letter_repository=self.dead_letter_queue_repository,
             settings=self.settings,
             redis_manager=self.redis_manager,
             state_machine=self.state_machine,
@@ -524,7 +524,11 @@ class Container:
         self.execution_audit_service = OrderAuditService(self.database_manager)
         self.execution_lock_manager = ExecutionLockManager(self.execution_cache, self.execution_repository)
         self.execution_order_validator = OrderValidator()
-        self.execution_order_manager = OrderManager(self.execution_repository, self.broker_connection)
+        self.execution_order_manager = OrderManager(
+            self.execution_repository,
+            self.broker_connection,
+            settings=self.settings,
+        )
         self.execution_queue = ExecutionQueue()
         self.execution_manager = ExecutionManager(
             settings=self.settings,
@@ -692,7 +696,7 @@ class Container:
         # Phase 11.75: AI Orchestrator owns the research event queue
         self.ai_orchestrator = AIOrchestrator(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_repository,
+            dead_letter_repository=self.dead_letter_queue_repository,
             settings=self.settings,
             research_repository=self.research_repository,
             event_publisher=self.event_publisher,
@@ -705,7 +709,7 @@ class Container:
         self.debate_repository = DebateRepository(self.database_manager)
         self.debate_coordinator = DebateCoordinator(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_repository,
+            dead_letter_repository=self.dead_letter_queue_repository,
             settings=self.settings,
             debate_repository=self.debate_repository,
             event_publisher=self.event_publisher,
@@ -718,7 +722,7 @@ class Container:
         self.decision_repository = DecisionRepository(self.database_manager)
         self.decision_coordinator = DecisionCoordinator(
             rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_repository,
+            dead_letter_repository=self.dead_letter_queue_repository,
             settings=self.settings,
             decision_repository=self.decision_repository,
             event_publisher=self.event_publisher,

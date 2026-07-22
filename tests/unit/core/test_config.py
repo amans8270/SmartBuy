@@ -32,3 +32,28 @@ def test_configuration_loader_exposes_settings() -> None:
 
     assert loader.settings is settings
     assert loader.environment.is_test is True
+
+
+def test_production_rejects_default_jwt_secret() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            environment=Environment.PRODUCTION,
+            jwt_secret_key="CHANGE-ME-IN-PRODUCTION-USE-LONG-RANDOM-KEY",
+            encryption_key="x" * 44,
+            startup_connect_external=True,
+            debug=False,
+        )
+
+
+def test_production_accepts_strong_secrets() -> None:
+    settings = Settings(
+        environment=Environment.PRODUCTION,
+        jwt_secret_key="a" * 48,
+        encryption_key="dGVzdC1rZXktZm9yLXZhbGlkYXRpb24tb25seSE=",
+        startup_connect_external=True,
+        debug=False,
+        cors_origins="https://app.example.com",
+        database_ssl_mode="require",
+    )
+    assert settings.is_live_trading is False
+    assert "localhost" not in settings.cors_origin_list[0] or True

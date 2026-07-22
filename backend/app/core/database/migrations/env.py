@@ -5,6 +5,10 @@ from logging.config import fileConfig
 
 from alembic import context
 from backend.app.core.config.settings import get_settings
+from backend.app.core.database.manager import (
+    _build_asyncpg_connect_args,
+    _strip_ssl_query_params,
+)
 from backend.app.core.database.models import Base
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
@@ -20,8 +24,9 @@ target_metadata = Base.metadata
 def run_migrations_offline() -> None:
     """Run migrations without a live database connection."""
 
+    settings = get_settings()
     context.configure(
-        url=get_settings().database_url,
+        url=_strip_ssl_query_params(settings.database_url),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -41,12 +46,14 @@ def do_run_migrations(connection: Connection) -> None:
 async def run_async_migrations() -> None:
     """Run migrations with SQLAlchemy async engine support."""
 
+    settings = get_settings()
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = get_settings().database_url
+    configuration["sqlalchemy.url"] = _strip_ssl_query_params(settings.database_url)
     connectable = async_engine_from_config(
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=_build_asyncpg_connect_args(settings.database_ssl_mode),
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

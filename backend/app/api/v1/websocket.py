@@ -14,16 +14,24 @@ ws_router = APIRouter()
 
 
 def verify_ws_token(websocket: WebSocket) -> bool:
-    """Verify access token passed via query parameter."""
+    """Verify access JWT from query `token` or Authorization Bearer header."""
     token = websocket.query_params.get("token")
+    if not token:
+        auth = websocket.headers.get("authorization") or websocket.headers.get("Authorization")
+        if auth and auth.lower().startswith("bearer "):
+            token = auth.split(" ", 1)[1].strip()
+    if not token:
+        # Sec-WebSocket-Protocol: access_token,<jwt>
+        proto = websocket.headers.get("sec-websocket-protocol") or ""
+        parts = [p.strip() for p in proto.split(",") if p.strip()]
+        if len(parts) >= 2 and parts[0].lower() in {"access_token", "bearer", "jwt"}:
+            token = parts[1]
     if not token:
         return False
     try:
         token_service = TokenService()
         payload = token_service.decode_token(token)
-        if payload.token_type != "access":
-            return False
-        return True
+        return payload.token_type == "access"
     except Exception:
         return False
 

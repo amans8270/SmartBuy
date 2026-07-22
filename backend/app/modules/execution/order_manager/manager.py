@@ -23,9 +23,36 @@ logger = structlog.get_logger(__name__)
 class OrderManager:
     """Manages creation, execution, updates, and fill aggregation of individual orders."""
 
-    def __init__(self, repository: ExecutionRepository, broker_connection: BrokerConnection) -> None:
+    def __init__(
+        self,
+        repository: ExecutionRepository,
+        broker_connection: BrokerConnection,
+        settings=None,
+    ) -> None:
         self._repo = repository
         self._broker = broker_connection
+        self._settings = settings
+
+    def _assert_order_allowed(self, *, symbol: str, quantity: int, direction: str) -> None:
+        if not symbol or symbol.upper() == "UNKNOWN":
+            raise ExecutionException("Order rejected: symbol is required")
+        if quantity is None or int(quantity) <= 0:
+            raise ExecutionException("Order rejected: quantity must be a positive integer")
+        if not direction:
+            raise ExecutionException("Order rejected: direction is required")
+        if self._settings is not None and not self._settings.allows_broker_orders:
+            raise ExecutionException(
+                "Order rejected: broker orders disabled "
+                f"(broker_mode={self._settings.broker_mode}, "
+                f"account_mode={self._settings.constitution_account_mode})"
+            )
+        if self._settings is not None:
+            broker = (self._settings.broker_mode or "").upper()
+            account = (self._settings.constitution_account_mode or "").upper()
+            if broker in {"LIVE", "UPSTOX"} and account != "LIVE":
+                raise ExecutionException(
+                    "Order rejected: LIVE broker requires constitution_account_mode=LIVE"
+                )
 
     async def submit_order(
         self,
@@ -40,6 +67,8 @@ class OrderManager:
         trigger_price: Optional[float] = None,
     ) -> Order:
         """Constructs and submits order request to the Broker Integration Layer."""
+        self._assert_order_allowed(symbol=symbol, quantity=quantity, direction=direction)
+
         # Convert enums to broker adapter enums
         try:
             broker_side = BrokerOrderSide(direction.upper())
@@ -59,7 +88,7 @@ class OrderManager:
             symbol=symbol,
             direction=broker_side,
             order_type=broker_type,
-            quantity=quantity,
+            quantity=int(quantity),
             price=price or 0.0,
             trigger_price=trigger_price,
         )

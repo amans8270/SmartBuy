@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing_extensions import Annotated
 
+from backend.app.api.dependencies import TraderUserDep
 from backend.app.api.responses import APIResponse
 from backend.app.core.dependency_injection.container import Container, get_container
 from backend.app.modules.approval.domain.exceptions import ApprovalException
@@ -24,20 +25,18 @@ from backend.app.modules.approval.schemas.schemas import (
 router = APIRouter(prefix="/approval", tags=["Manual Approval"])
 ContainerDep = Annotated[Container, Depends(get_container)]
 
-# Default trader ID for single-user system
-DEFAULT_TRADER_ID = UUID("00000000-0000-0000-0000-000000000001")
-
 
 @router.post("/approve", response_model=APIResponse)
 async def approve_trade(
     request: ApproveRequest,
     container: ContainerDep,
+    user: TraderUserDep,
 ) -> APIResponse:
     """Approve a pending trade recommendation, transitioning it to the execution queue."""
     try:
         archived = await container.approval_session_manager.approve_session(
             approval_id=request.approval_id,
-            trader_id=DEFAULT_TRADER_ID,
+            trader_id=user.id,
             trader_ip=request.trader_ip,
         )
         return APIResponse(
@@ -59,13 +58,14 @@ async def approve_trade(
 async def reject_trade(
     request: RejectRequest,
     container: ContainerDep,
+    user: TraderUserDep,
 ) -> APIResponse:
     """Reject a pending trade recommendation, aborting the workflow."""
     try:
         archived = await container.approval_session_manager.reject_session(
             approval_id=request.approval_id,
             reason=request.reason,
-            trader_id=DEFAULT_TRADER_ID,
+            trader_id=user.id,
             trader_ip=request.trader_ip,
         )
         return APIResponse(

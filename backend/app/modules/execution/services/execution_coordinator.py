@@ -60,12 +60,17 @@ class ExecutionCoordinator(EventSubscriber):
                 side = "SELL"
             else:
                 side = direction
+            qty = int(event.quantity or 0)
+            if qty <= 0:
+                raise ValueError("ExecutionRequested missing positive quantity")
+            if not event.symbol:
+                raise ValueError("ExecutionRequested missing symbol")
             await self._exec_mgr.execute_trade(
                 trade_id=event.correlation_id,
                 correlation_id=event.correlation_id,
                 symbol=event.symbol,
                 direction=side,
-                quantity=int(event.quantity),
+                quantity=qty,
                 order_type="MARKET",
                 price=event.entry_price if event.entry_price and event.entry_price > 0 else None,
                 check_market_hours=True,
@@ -127,7 +132,12 @@ class ExecutionCoordinator(EventSubscriber):
                 logger.warning("exit_missing_symbol", correlation_id=str(correlation_id), reason=reason)
                 return
             if qty <= 0:
-                qty = 50  # last-resort lot; better than silent no-op
+                logger.error(
+                    "exit_missing_quantity",
+                    correlation_id=str(correlation_id),
+                    reason=reason,
+                )
+                return
 
             await self._exec_mgr.execute_trade(
                 trade_id=correlation_id,

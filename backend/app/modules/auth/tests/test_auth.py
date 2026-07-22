@@ -215,7 +215,6 @@ class TestRegisterFlow:
             username="newuser",
             email="new@example.com",
             password="Str0ng!Pass",
-            role=UserRole.TRADER,
         )
         result = await auth_service.register(req)
         assert result.user.username == "newuser"

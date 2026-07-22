@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 import structlog
@@ -133,17 +134,31 @@ class TraderActionService:
                 approved_by=trader_id,
             )
 
-            # Forward trade execution requested event
+            # Forward trade execution requested event — fail closed if sizing missing
             rec = session.workspace.section_1_recommendation if session.workspace else None
-            qty = session.workspace.section_7_risk.position_size if session.workspace else 50
-            
+            risk = session.workspace.section_7_risk if session.workspace else None
+            qty = int(getattr(risk, "position_size", 0) or 0) if risk else 0
+            if qty <= 0:
+                raise ApprovalException("Cannot approve: position_size missing from risk section")
+            if not symbol or str(symbol).upper() == "UNKNOWN":
+                raise ApprovalException("Cannot approve: instrument missing from recommendation")
+            if not self._settings.allows_broker_orders:
+                raise ApprovalException(
+                    "Cannot approve live execution: broker/account mode does not allow orders"
+                )
+
+            capital = float(getattr(risk, "capital_required", 0) or 0)
+            max_risk = float(getattr(risk, "max_risk", 0) or 0)
+            entry_price = (capital / qty) if capital > 0 else 0.0
+            stop_loss = (max_risk / qty) if max_risk > 0 else 0.0
+
             exec_event = ExecutionRequested(
                 correlation_id=session.correlation_id,
                 symbol=symbol,
                 direction=rec.recommendation if rec else "BUY",
                 quantity=qty,
-                entry_price=session.workspace.section_7_risk.capital_required / qty if qty > 0 else 100.0,
-                stop_loss=session.workspace.section_7_risk.max_risk / qty if qty > 0 else 90.0,
+                entry_price=entry_price,
+                stop_loss=stop_loss,
             )
             await self._event_publisher.publish(exec_event)
 

@@ -69,12 +69,29 @@ class ExecutionManager:
         order_type: str,
         price: Optional[float] = None,
         trigger_price: Optional[float] = None,
-        available_funds: float = 100_000.0,
+        available_funds: float | None = None,
         has_active_position: bool = False,
         broker_connected: bool = True,
         check_market_hours: bool = True,
     ) -> ExecutionSession:
         """Entrypoint for trade execution. Orchestrates validation, locking, order submission, and retries."""
+        if not symbol or str(symbol).upper() == "UNKNOWN":
+            raise ExecutionException("Execution rejected: symbol is required")
+        if quantity is None or int(quantity) <= 0:
+            raise ExecutionException("Execution rejected: quantity must be a positive integer")
+        if not self._settings.allows_broker_orders:
+            raise ExecutionException(
+                "Execution rejected: trading disabled for current broker/account mode "
+                f"({self._settings.broker_mode}/{self._settings.constitution_account_mode})"
+            )
+        # Never invent live funds — use configured paper balance only for non-live modes
+        if available_funds is None:
+            if self._settings.is_live_trading:
+                raise ExecutionException(
+                    "Execution rejected: available_funds required for LIVE trading"
+                )
+            available_funds = float(self._settings.account_balance)
+
         execution_id = uuid4()
         idempotency_key = f"exec:{correlation_id}"
 

@@ -101,6 +101,12 @@ async def get_recommendation(
 @router.websocket("/ws/{session_id}")
 async def websocket_endpoint(websocket: WebSocket, session_id: str) -> None:
     """Live broadcast socket channel streaming real-time trade recommendation events."""
+    from fastapi import status as ws_status
+    from backend.app.api.v1.websocket import verify_ws_token
+
+    if not verify_ws_token(websocket):
+        await websocket.close(code=ws_status.WS_1008_POLICY_VIOLATION)
+        return
     await ws_manager.connect(websocket)
     try:
         while True:

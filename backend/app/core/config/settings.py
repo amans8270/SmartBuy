@@ -2,10 +2,13 @@
 
 from functools import lru_cache
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.app.core.config.environment import Environment
+
+_DEFAULT_JWT_SECRET = "CHANGE-ME-IN-PRODUCTION-USE-LONG-RANDOM-KEY"
+_LIVE_BROKER_MODES = frozenset({"LIVE", "UPSTOX"})
 
 
 class Settings(BaseSettings):
@@ -29,6 +32,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://smartbuy:smartbuy@postgres:5432/smartbuy"
     database_pool_size: int = Field(default=10, ge=1)
     database_max_overflow: int = Field(default=20, ge=0)
+    # require | verify-full | disable  (Supabase/cloud often need require; local can disable)
+    database_ssl_mode: str = "require"
 
     redis_url: str = "redis://redis:6379/0"
     rabbitmq_url: str = "amqp://smartbuy:smartbuy@rabbitmq:5672/"
@@ -44,6 +49,15 @@ class Settings(BaseSettings):
     request_id_header: str = "X-Request-ID"
     correlation_id_header: str = "X-Correlation-ID"
     health_check_timeout_seconds: float = Field(default=3.0, gt=0)
+
+    # CORS — comma-separated origins; empty means same-origin only (no wildcard)
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    metrics_enabled: bool = True
+    docs_enabled: bool = True
+
+    # Auth rate limits
+    auth_rate_limit_requests: int = Field(default=20, ge=1)
+    auth_rate_limit_window_seconds: int = Field(default=60, ge=1)
 
     # Event bus
     event_max_retries: int = Field(default=5, ge=0)
@@ -92,10 +106,33 @@ class Settings(BaseSettings):
     learning_metrics_rolling_days: int = Field(default=30, ge=1)
 
     # JWT Authentication
-    jwt_secret_key: str = "CHANGE-ME-IN-PRODUCTION-USE-LONG-RANDOM-KEY"
+    jwt_secret_key: str = _DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Parsed CORS allow-list (never returns ['*'] with credentials)."""
+        origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        return origins or ["http://localhost:3000"]
+
+    @property
+    def is_live_trading(self) -> bool:
+        """True when both constitution and broker are configured for live money."""
+        mode = (self.constitution_account_mode or "").upper()
+        broker = (self.broker_mode or "").upper()
+        return mode == "LIVE" and broker in _LIVE_BROKER_MODES
+
+    @property
+    def allows_broker_orders(self) -> bool:
+        """Orders may only go to broker when mode is MOCK/PAPER/LIVE-consistent."""
+        broker = (self.broker_mode or "").upper()
+        if broker in {"MOCK", "PAPER", "SIM"}:
+            return True
+        if broker in _LIVE_BROKER_MODES:
+            return (self.constitution_account_mode or "").upper() == "LIVE"
+        return False
 
     @field_validator("api_v1_prefix")
     @classmethod
@@ -112,6 +149,46 @@ class Settings(BaseSettings):
         """Normalize logging level names."""
 
         return value.upper()
+
+    @field_validator("jwt_algorithm")
+    @classmethod
+    def validate_jwt_algorithm(cls, value: str) -> str:
+        allowed = {"HS256", "HS384", "HS512"}
+        algo = value.upper()
+        if algo not in allowed:
+            raise ValueError(f"jwt_algorithm must be one of {sorted(allowed)}")
+        return algo
+
+    @field_validator("constitution_account_mode", "broker_mode")
+    @classmethod
+    def normalize_mode(cls, value: str) -> str:
+        return (value or "").strip().upper()
+
+    @model_validator(mode="after")
+    def production_guards(self) -> "Settings":
+        """Fail closed on unsafe production configuration."""
+        if self.environment in {Environment.PRODUCTION, Environment.STAGING}:
+            if self.debug:
+                raise ValueError("debug must be false in staging/production")
+            if self.jwt_secret_key == _DEFAULT_JWT_SECRET or len(self.jwt_secret_key) < 32:
+                raise ValueError("jwt_secret_key must be a strong secret (>=32 chars) in staging/production")
+            if not self.encryption_key:
+                raise ValueError("encryption_key is required in staging/production")
+            if "*" in self.cors_origins:
+                raise ValueError("cors_origins must not contain '*' in staging/production")
+            if self.environment == Environment.PRODUCTION and not self.startup_connect_external:
+                raise ValueError("startup_connect_external must be true in production")
+            # Prefer cert verification in production when talking to cloud DBs
+            if self.environment == Environment.PRODUCTION and self.database_ssl_mode in {
+                "disable",
+                "false",
+                "0",
+                "off",
+            }:
+                raise ValueError("database_ssl_mode must not be disable in production")
+        if self.is_live_trading and not self.encryption_key:
+            raise ValueError("encryption_key is required when LIVE trading is enabled")
+        return self
 
 
 @lru_cache(maxsize=1)

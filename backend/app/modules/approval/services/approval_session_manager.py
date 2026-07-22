@@ -12,6 +12,7 @@ from backend.app.core.config.settings import Settings
 from backend.app.modules.approval.cache.approval_cache import ApprovalCache
 from backend.app.modules.approval.domain.entities import ApprovalSession, ApprovalStatus
 from backend.app.modules.approval.domain.exceptions import (
+    ApprovalException,
     ApprovalSessionNotFoundException,
     DuplicateApprovalException,
     ExpiredApprovalException,
@@ -289,7 +290,11 @@ class ApprovalSessionManager:
                         rs = session.risk_summary.model_dump()
                         qty = qty or int(rs.get("calculated_quantity") or rs.get("quantity") or 0)
                 if qty <= 0:
-                    qty = 50
+                    raise ApprovalException(
+                        "Cannot approve: quantity missing from trade card / risk summary"
+                    )
+                if not symbol or str(symbol).upper() == "UNKNOWN":
+                    raise ApprovalException("Cannot approve: symbol missing from trade card")
                 if self._core_event_publisher is not None:
                     await self._core_event_publisher.publish(
                         ExecutionRequested(
@@ -303,6 +308,7 @@ class ApprovalSessionManager:
                     )
                 else:
                     logger.error("approval_missing_core_event_publisher", approval_id=str(approval_id))
+                    raise ApprovalException("Cannot approve: execution publisher unavailable")
             except Exception as exc:
                 logger.error(
                     "approval_execution_request_failed",

@@ -65,9 +65,9 @@ class AuthService:
         record = UserRecord(
             id=uuid4(),
             username=request.username,
-            email=request.email,
+            email=request.email.lower().strip(),
             hashed_password=hash_password(request.password),
-            role=request.role.value,
+            role=UserRole.TRADER.value,  # never accept client-supplied roles
             is_active=True,
             created_at=now,
             updated_at=now,
@@ -112,7 +112,8 @@ class AuthService:
         if record is None or not record.is_active:
             raise AuthenticationError("User not found or deactivated")
 
-        tokens = self._token_service.create_token_pair(payload.sub, payload.role)
+        # Role must come from DB so demotions/revocations take effect on refresh
+        tokens = self._token_service.create_token_pair(payload.sub, record.role)
         logger.info("token_refreshed", user_id=payload.sub)
         return tokens
 

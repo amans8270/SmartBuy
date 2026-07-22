@@ -222,6 +222,12 @@ async def get_indicator_status(
 @router.websocket("/ws")
 async def indicator_ws_endpoint(websocket: WebSocket, container: ContainerDep):
     """WebSocket server for subscribing to real-time indicator broadcasts."""
+    from fastapi import status as ws_status
+    from backend.app.api.v1.websocket import verify_ws_token
+
+    if not verify_ws_token(websocket):
+        await websocket.close(code=ws_status.WS_1008_POLICY_VIOLATION)
+        return
     await websocket.accept()
     subscriptions = set()
     try:

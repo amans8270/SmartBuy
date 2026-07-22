@@ -41,12 +41,11 @@ class TokenPayload(BaseModel):
 
 
 class RegisterRequest(BaseModel):
-    """Payload for user registration."""
+    """Payload for user registration. Role is never client-controlled."""
 
     username: str = Field(..., min_length=3, max_length=100)
-    email: str
+    email: str = Field(..., min_length=5, max_length=255)
     password: str = Field(..., min_length=8, max_length=128)
-    role: UserRole = UserRole.TRADER
 
 
 class LoginResponse(BaseModel):

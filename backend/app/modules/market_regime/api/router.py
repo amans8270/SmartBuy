@@ -163,6 +163,12 @@ async def get_health_report(
 @router.websocket("/ws/{symbol}")
 async def regime_ws_endpoint(websocket: WebSocket, symbol: str, container: ContainerDep):
     """WebSocket connection to stream live market regime updates."""
+    from fastapi import status as ws_status
+    from backend.app.api.v1.websocket import verify_ws_token
+
+    if not verify_ws_token(websocket):
+        await websocket.close(code=ws_status.WS_1008_POLICY_VIOLATION)
+        return
     await websocket.accept()
     subscriptions = {symbol.upper()}
     try:

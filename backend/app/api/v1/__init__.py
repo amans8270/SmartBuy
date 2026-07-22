@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends
 
-from backend.app.api.dependencies import get_current_user_id
+from backend.app.api.dependencies import get_current_user
 from backend.app.api.v1 import system, workflow
 from backend.app.modules.approval.api.router import router as approval_router
 from backend.app.modules.ai_governor.api.router import router as ai_router
@@ -34,8 +34,8 @@ from backend.app.modules.debate_engine.api.router import router as debate_router
 auth_api_router = APIRouter()
 auth_api_router.include_router(auth_router, tags=["Auth"])
 
-# Protected router — every route below requires a valid JWT.
-api_router = APIRouter(dependencies=[Depends(get_current_user_id)])
+# Protected router — every route below requires a valid JWT + active user.
+api_router = APIRouter(dependencies=[Depends(get_current_user)])
 
 # System & Core
 api_router.include_router(system.router, tags=["System"])
