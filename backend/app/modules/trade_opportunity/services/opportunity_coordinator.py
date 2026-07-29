@@ -36,6 +36,9 @@ from backend.app.modules.market_regime.domain.events import RegimeChanged
 logger = structlog.get_logger(__name__)
 
 
+from backend.app.core.services.engine_control import EngineControlService
+
+
 class OpportunityCoordinator(EventSubscriber):
     """Orchestrates candidate trade opportunity lifecycle: scan, validate, score, prioritize, publish, and queue."""
 
@@ -48,6 +51,7 @@ class OpportunityCoordinator(EventSubscriber):
         event_publisher: EventPublisher,
         redis_manager: RedisManager,
         market_data_service: Any,
+        engine_control_service: Optional[EngineControlService] = None,
     ) -> None:
         super().__init__(
             rabbitmq_manager=rabbitmq_manager,
@@ -56,6 +60,7 @@ class OpportunityCoordinator(EventSubscriber):
             module="trade_opportunity",
         )
         self._repository = opportunity_repository
+        self._engine_control_service = engine_control_service
         
         # Scanners, Filters, Scorer, Priority
         self._scanner = OpportunityScanner()
@@ -76,6 +81,10 @@ class OpportunityCoordinator(EventSubscriber):
 
     async def process_scans(self, symbol: str, timeframe: str) -> List[TradeOpportunity]:
         """Perform scan, filter, validate, score, prioritize, and publish opportunities for a symbol."""
+        if self._engine_control_service and not await self._engine_control_service.is_started():
+            logger.info("opportunity_coordinator_scan_skipped_engine_stopped", symbol=symbol)
+            return []
+
         start_time = time.perf_counter()
         discovered: List[TradeOpportunity] = []
         is_duplicate = False

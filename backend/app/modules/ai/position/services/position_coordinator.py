@@ -58,8 +58,14 @@ class PositionCoordinator(EventSubscriber):
         self._eval_interval_seconds = settings.ai_position_eval_interval_seconds
 
         # Time tracking in monotonic seconds
-        self._last_tick_processed_at: float = 0.0
-        self._last_eval_at: float = 0.0
+        self._last_tick_eval_time: float = 0.0
+        self._last_interval_eval_time: float = 0.0
+
+    def get_active_position(self):
+        """Delegate active position query to position manager."""
+        if hasattr(self._position_manager, "get_active_position"):
+            return self._position_manager.get_active_position()
+        return getattr(self._position_manager, "_active_position", None)
 
     @handle(TickReceived)
     async def on_tick_received(self, event: TickReceived) -> None:

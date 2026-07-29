@@ -792,6 +792,7 @@ class Container:
             event_publisher=self.event_publisher,
             redis_manager=self.redis_manager,
             market_data_service=self.market_data_service,
+            engine_control_service=self.engine_control_service,
         )
         self.event_bus.register_subscriber("trade_opportunity", self.opportunity_coordinator)
 

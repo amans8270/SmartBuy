@@ -24,9 +24,10 @@ ContainerDep = Annotated[Container, Depends(get_container)]
 @router.get("/current", response_model=Optional[ActivePosition])
 async def get_current_position(container: ContainerDep) -> Optional[ActivePosition]:
     """Retrieve the current active position if it exists."""
-    # Ensure coordinator loaded state
-    coordinator = container.position_coordinator
-    return coordinator.get_active_position()
+    coord = getattr(container, "position_coordinator", None) or getattr(container, "position_manager", None)
+    if coord and hasattr(coord, "get_active_position"):
+        return coord.get_active_position()
+    return getattr(container.position_manager, "active_position", None)
 
 
 @router.get("/history", response_model=list[ActivePosition])

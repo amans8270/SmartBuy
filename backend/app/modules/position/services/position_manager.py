@@ -124,6 +124,10 @@ class PositionManager(EventSubscriber):
     def active_position(self, value: Optional[ActivePosition]) -> None:
         self._active_position = value
 
+    def get_active_position(self) -> Optional[ActivePosition]:
+        """Return the current active position if any."""
+        return self._active_position
+
     async def initialize(self) -> None:
         """Load active position from cache or database on startup."""
         if self._cache:
