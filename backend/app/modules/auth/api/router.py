@@ -41,13 +41,12 @@ async def register(
     request: Request,
     container: ContainerDep,
 ) -> APIResponse:
-    """Register a new user account (always as trader)."""
+    """Register a new user account (disabled for single-operator setup)."""
     _auth_limit(request, container)
-    try:
-        result = await container.auth_service.register(body)
-        return APIResponse(success=True, data=result.model_dump(mode="json"))
-    except UserExistsError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.detail)
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Self-registration is disabled. Platform is configured for single-operator access only.",
+    )
 
 
 @router.post("/login", response_model=APIResponse)

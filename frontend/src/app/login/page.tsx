@@ -36,9 +36,9 @@ function LoginForm() {
   const [exitWarp, setExitWarp] = useState(false);
 
   const fillDemo = () => {
-    setUsername("trader@smartbuy.ai");
-    setPassword("password123");
-    toast.info("Demo credentials loaded");
+    setUsername("admin@smartbuy.ai");
+    setPassword("Admin@SmartBuy2026!");
+    toast.info("Admin credentials loaded");
   };
 
   const onBootDone = useCallback(() => {
