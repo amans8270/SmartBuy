@@ -73,6 +73,11 @@ def _build_asyncpg_connect_args(ssl_mode: str, *, server_hostname: str | None = 
         # Fail faster on dead routes instead of hanging deploy healthchecks
         "timeout": 10,
         "command_timeout": 30,
+        # PgBouncer (transaction/statement pooling on Supabase port 6543) does not support
+        # prepared statements across connections. Setting cache sizes to 0 prevents
+        # asyncpg DuplicatePreparedStatementError.
+        "statement_cache_size": 0,
+        "prepared_statement_cache_size": 0,
     }
     if mode in {"disable", "false", "0", "off"}:
         return args
