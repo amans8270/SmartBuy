@@ -33,26 +33,104 @@ export default function LandingPage() {
   }, [router]);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#02040a]">
+    <div className="relative min-h-screen overflow-hidden bg-[#02040a] selection:bg-cyan-500/30 selection:text-cyan-200">
       <LandingScene collapsing={collapsing} />
 
+      {/* Top HUD Status Bar */}
       <div className="pointer-events-none absolute inset-0 z-[1]">
-        <div className="absolute left-6 top-6 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.45em] text-cyan-300/50">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-cyan-300 jarvis-link-blink" />
-          SmartBuy // JARVIS
+        <div className="absolute left-6 top-6 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.45em] text-cyan-300/60">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-400 jarvis-link-blink" />
+          </span>
+          SmartBuy // JARVIS TRADING OS
         </div>
-        <div className="absolute right-6 top-6 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.35em] text-cyan-300/40">
+        <div className="absolute right-6 top-6 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.35em] text-cyan-300/50">
+          <span className="hidden sm:inline text-cyan-400/30">FASTAPI CORE · 12ms</span>
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 jarvis-link-blink" style={{ animationDelay: "0.4s" }} />
           LINK ACTIVE
-          <span
-            className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-300 jarvis-link-blink"
-            style={{ animationDelay: "0.4s" }}
-          />
         </div>
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 font-mono text-[9px] uppercase tracking-[0.5em] text-cyan-500/30">
-          Continuous neural link
+
+        {/* Bottom Telemetry Ticker */}
+        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-6 font-mono text-[9px] uppercase tracking-[0.4em] text-cyan-400/40">
+          <span className="hidden md:inline">REGIME: <strong className="text-cyan-300">BULLISH VOLATILE</strong></span>
+          <span className="text-cyan-500/20">•</span>
+          <span>UPSTOX: <strong className="text-emerald-400">CONNECTED</strong></span>
+          <span className="text-cyan-500/20">•</span>
+          <span className="hidden md:inline">RISK GUARD: <strong className="text-cyan-300">CONSTITUTION ACTIVE</strong></span>
         </div>
       </div>
 
+      {/* Floating Holographic Feature Chips */}
+      {!reduce && !collapsing && (
+        <div className="pointer-events-none absolute inset-0 z-10 hidden lg:block overflow-hidden">
+          {/* Top Left Feature */}
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.8, delay: 0.3 }}
+            className="absolute top-1/4 left-[10%] max-w-xs rounded-xl border border-cyan-500/20 bg-black/40 p-3.5 backdrop-blur-md shadow-[0_0_20px_rgba(34,211,238,0.08)]"
+          >
+            <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 jarvis-core-pulse" />
+              AI Multi-Agent Debate
+            </div>
+            <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+              Bull vs Bear agent debate with Gemini & Groq LLMs reaching consensus before trade execution.
+            </p>
+          </motion.div>
+
+          {/* Top Right Feature */}
+          <motion.div
+            initial={{ opacity: 0, x: 30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.8, delay: 0.5 }}
+            className="absolute top-1/4 right-[10%] max-w-xs rounded-xl border border-cyan-500/20 bg-black/40 p-3.5 backdrop-blur-md shadow-[0_0_20px_rgba(34,211,238,0.08)]"
+          >
+            <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 jarvis-core-pulse" />
+              Realtime Upstox Stream
+            </div>
+            <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+              Sub-millisecond WebSocket ticks for NIFTY, BANKNIFTY & Equities with live paper execution.
+            </p>
+          </motion.div>
+
+          {/* Bottom Left Feature */}
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.8, delay: 0.7 }}
+            className="absolute bottom-1/4 left-[12%] max-w-xs rounded-xl border border-cyan-500/20 bg-black/40 p-3.5 backdrop-blur-md shadow-[0_0_20px_rgba(34,211,238,0.08)]"
+          >
+            <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400 jarvis-core-pulse" />
+              Constitution Risk Guard
+            </div>
+            <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+              Strict max daily drawdown limits & position sizing rules preventing rogue trades automatically.
+            </p>
+          </motion.div>
+
+          {/* Bottom Right Feature */}
+          <motion.div
+            initial={{ opacity: 0, x: 30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.8, delay: 0.9 }}
+            className="absolute bottom-1/4 right-[12%] max-w-xs rounded-xl border border-cyan-500/20 bg-black/40 p-3.5 backdrop-blur-md shadow-[0_0_20px_rgba(34,211,238,0.08)]"
+          >
+            <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 jarvis-core-pulse" />
+              Institutional Analytics
+            </div>
+            <p className="mt-1 text-[11px] text-slate-400 leading-relaxed">
+              Sharpe ratio, drawdowns, market regime classification, and replay simulation mode.
+            </p>
+          </motion.div>
+        </div>
+      )}
+
+      {/* Main Reactor Center */}
       <div className="relative z-10 flex min-h-screen items-center justify-center">
         <motion.div
           className="relative flex flex-col items-center"
@@ -74,12 +152,12 @@ export default function LandingPage() {
             disabled={collapsing || warping}
             aria-label="Let’s Make Money"
             className="group relative z-10 isolate cursor-pointer disabled:cursor-wait"
-            whileHover={reduce ? undefined : { scale: 1.05 }}
-            whileTap={reduce ? undefined : { scale: 0.97 }}
+            whileHover={reduce ? undefined : { scale: 1.07 }}
+            whileTap={reduce ? undefined : { scale: 0.95 }}
           >
-            <span className="absolute -inset-10 -z-10 rounded-full bg-cyan-400/15 blur-3xl jarvis-orb-pulse" />
-            <span className="absolute -inset-3 -z-10 rounded-full border border-cyan-400/40 jarvis-ring-spin jarvis-ring-breathe" />
-            <span className="absolute -inset-6 -z-10 rounded-full border border-cyan-300/20 jarvis-ring-spin-rev" />
+            <span className="absolute -inset-10 -z-10 rounded-full bg-cyan-400/20 blur-3xl jarvis-orb-pulse" />
+            <span className="absolute -inset-3 -z-10 rounded-full border border-cyan-400/50 jarvis-ring-spin jarvis-ring-breathe" />
+            <span className="absolute -inset-6 -z-10 rounded-full border border-cyan-300/30 jarvis-ring-spin-rev" />
 
             {/* inner blinking tick ring */}
             <span
@@ -98,15 +176,15 @@ export default function LandingPage() {
               ))}
             </span>
 
-            <span className="relative flex h-[7.5rem] w-[7.5rem] items-center justify-center rounded-full border border-cyan-300/60 bg-[radial-gradient(circle_at_35%_30%,rgba(165,243,252,0.4),rgba(8,47,73,0.85)_55%,rgba(2,6,23,0.95))] shadow-[0_0_40px_rgba(34,211,238,0.5),inset_0_0_30px_rgba(34,211,238,0.3)] transition-shadow group-hover:shadow-[0_0_70px_rgba(34,211,238,0.8),inset_0_0_40px_rgba(34,211,238,0.4)] sm:h-36 sm:w-36">
-              <span className="absolute inset-2 rounded-full border border-cyan-200/25" />
-              <span className="absolute inset-[18%] rounded-full border border-cyan-100/40 jarvis-core-pulse" />
+            <span className="relative flex h-[8.5rem] w-[8.5rem] items-center justify-center rounded-full border border-cyan-300/70 bg-[radial-gradient(circle_at_35%_30%,rgba(165,243,252,0.45),rgba(8,47,73,0.9)_55%,rgba(2,6,23,0.98))] shadow-[0_0_50px_rgba(34,211,238,0.6),inset_0_0_35px_rgba(34,211,238,0.35)] transition-all duration-300 group-hover:shadow-[0_0_80px_rgba(34,211,238,0.9),inset_0_0_50px_rgba(34,211,238,0.5)] group-hover:border-cyan-200 sm:h-40 sm:w-40">
+              <span className="absolute inset-2 rounded-full border border-cyan-200/30" />
+              <span className="absolute inset-[18%] rounded-full border border-cyan-100/45 jarvis-core-pulse" />
 
               {/* orbiting blink dots on button edge */}
               {!reduce &&
                 Array.from({ length: 8 }).map((_, i) => {
                   const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-                  const r = 46;
+                  const r = 52;
                   return (
                     <span
                       key={i}
@@ -122,7 +200,7 @@ export default function LandingPage() {
                   );
                 })}
 
-              <span className="px-3 text-center font-mono text-[11px] font-semibold uppercase leading-tight tracking-[0.18em] text-cyan-50 drop-shadow-[0_0_12px_rgba(34,211,238,0.9)] sm:text-xs">
+              <span className="px-3 text-center font-mono text-xs font-bold uppercase leading-tight tracking-[0.2em] text-cyan-50 drop-shadow-[0_0_14px_rgba(34,211,238,1)] sm:text-sm">
                 Let’s
                 <br />
                 Make
@@ -132,13 +210,19 @@ export default function LandingPage() {
             </span>
           </motion.button>
 
-          <motion.p
-            className="relative z-10 mt-10 font-mono text-[10px] uppercase tracking-[0.55em] text-cyan-200/55"
-            animate={reduce ? undefined : { opacity: [0.3, 1, 0.3] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+          <motion.div
+            className="relative z-10 mt-10 flex flex-col items-center gap-1.5"
+            animate={reduce ? undefined : { opacity: [0.4, 1, 0.4] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
           >
-            Engage · Link blinking
-          </motion.p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.55em] text-cyan-200/60">
+              Click Core to Launch OS
+            </p>
+            <div className="flex items-center gap-1.5 font-mono text-[9px] text-cyan-400/40">
+              <span>INITIALIZE PORTAL</span>
+              <span className="h-1 w-1 rounded-full bg-cyan-400 jarvis-link-blink" />
+            </div>
+          </motion.div>
         </motion.div>
       </div>
 
@@ -152,3 +236,4 @@ export default function LandingPage() {
     </div>
   );
 }
+

@@ -1,8 +1,12 @@
 """Broker API router (JWT-protected). OAuth callback is public — see oauth_public.py."""
 
+import base64
+import json
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from typing_extensions import Annotated
 
 from backend.app.api.dependencies import CurrentUserIdDep
@@ -11,6 +15,41 @@ from backend.app.modules.broker.domain.entities import BrokerOrder, FundsRespons
 
 router = APIRouter(prefix="/broker", tags=["broker"])
 ContainerDep = Annotated[Container, Depends(get_container)]
+
+
+# ─── Schemas ──────────────────────────────────────────────────────────────────
+
+class SetTokenRequest(BaseModel):
+    access_token: str
+
+
+class TokenStatusResponse(BaseModel):
+    has_token: bool
+    is_valid: bool
+    expires_at: str | None = None
+    minutes_remaining: int | None = None
+    source: str = "none"  # "database" | "env" | "none"
+
+
+# ─── Helpers ──────────────────────────────────────────────────────────────────
+
+def _decode_jwt_exp(token: str) -> datetime | None:
+    """Decode the exp claim from a JWT without verifying the signature."""
+    try:
+        parts = token.split(".")
+        if len(parts) != 3:
+            return None
+        payload_b64 = parts[1]
+        # Add padding
+        payload_b64 += "=" * (4 - len(payload_b64) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(payload_b64))
+        exp = payload.get("exp")
+        if exp:
+            return datetime.fromtimestamp(int(exp), tz=UTC)
+        return None
+    except Exception:
+        return None
+
 
 
 @router.get("/login")
@@ -123,3 +162,92 @@ async def get_health(container: ContainerDep) -> dict[str, Any]:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Health check failed: {str(ex)}",
         )
+
+
+@router.post("/set-token", response_model=TokenStatusResponse)
+async def set_daily_token(
+    body: SetTokenRequest,
+    container: ContainerDep,
+    user_id: CurrentUserIdDep,
+) -> TokenStatusResponse:
+    """Accept a daily Upstox trading access token pasted by the user.
+
+    The token is validated (JWT expiry decoded), encrypted, and saved to the
+    database.  Returns the expiry timestamp and minutes remaining.
+    """
+    token = body.access_token.strip()
+    if not token or len(token) < 20:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid access token — please paste the full JWT from Upstox.",
+        )
+
+    expires_at = _decode_jwt_exp(token)
+    now = datetime.now(UTC)
+
+    if expires_at and expires_at < now:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Token has already expired at {expires_at.isoformat()}. Please generate a fresh token from Upstox.",
+        )
+
+    # Encrypt and persist
+    encrypted = container.token_manager.encrypt(token)
+    broker_token = BrokerToken(
+        client_id=container.settings.upstox_client_id,
+        access_token=encrypted,
+        refresh_token=None,
+        expires_at=expires_at or (now + timedelta(hours=24)),
+    )
+    await container.token_repository.save(broker_token)
+
+    minutes_remaining = int((broker_token.expires_at - now).total_seconds() / 60) if broker_token.expires_at else None
+
+    return TokenStatusResponse(
+        has_token=True,
+        is_valid=True,
+        expires_at=broker_token.expires_at.isoformat() if broker_token.expires_at else None,
+        minutes_remaining=minutes_remaining,
+        source="database",
+    )
+
+
+@router.get("/token-status", response_model=TokenStatusResponse)
+async def get_token_status(container: ContainerDep) -> TokenStatusResponse:
+    """Return the current trading token validity status and time remaining."""
+    now = datetime.now(UTC)
+    client_id = container.settings.upstox_client_id
+
+    # 1. Try database token first
+    db_token = await container.token_repository.get(client_id)
+    if db_token:
+        try:
+            raw = container.token_manager.decrypt(db_token.access_token)
+            expires_at = _decode_jwt_exp(raw) or db_token.expires_at
+            is_valid = bool(expires_at and expires_at > now)
+            mins = int((expires_at - now).total_seconds() / 60) if (expires_at and is_valid) else 0
+            return TokenStatusResponse(
+                has_token=True,
+                is_valid=is_valid,
+                expires_at=expires_at.isoformat() if expires_at else None,
+                minutes_remaining=mins if is_valid else 0,
+                source="database",
+            )
+        except Exception:
+            pass
+
+    # 2. Fall back to env token
+    env_token = container.settings.upstox_access_token
+    if env_token:
+        expires_at = _decode_jwt_exp(env_token)
+        is_valid = bool(expires_at and expires_at > now)
+        mins = int((expires_at - now).total_seconds() / 60) if (expires_at and is_valid) else 0
+        return TokenStatusResponse(
+            has_token=True,
+            is_valid=is_valid,
+            expires_at=expires_at.isoformat() if expires_at else None,
+            minutes_remaining=mins if is_valid else 0,
+            source="env",
+        )
+
+    return TokenStatusResponse(has_token=False, is_valid=False, source="none")

@@ -181,3 +181,21 @@ export async function stopEngine() {
   });
 }
 
+export interface TokenStatus {
+  has_token: boolean;
+  is_valid: boolean;
+  expires_at: string | null;
+  minutes_remaining: number | null;
+  source: "database" | "env" | "none";
+}
+
+export async function getTokenStatus() {
+  return apiRequest<TokenStatus>("/broker/token-status");
+}
+
+export async function setDailyToken(access_token: string) {
+  return apiRequest<TokenStatus>("/broker/set-token", {
+    method: "POST",
+    body: { access_token },
+  });
+}
