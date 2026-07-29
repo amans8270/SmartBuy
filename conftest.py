@@ -4,6 +4,7 @@ import os
 import sys
 
 # Force safe test environment variables at the root level
+os.environ["SMARTBUY_ENVIRONMENT"] = "test"
 os.environ["SMARTBUY_STARTUP_CONNECT_EXTERNAL"] = "False"
 os.environ["SMARTBUY_DATABASE_URL"] = "sqlite+aiosqlite:///test_temp.db"
 os.environ["SMARTBUY_REDIS_URL"] = "redis://127.0.0.1:6379/0"

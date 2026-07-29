@@ -17,10 +17,22 @@ import { formatInr, formatPct, cn } from "@/lib/utils";
 import { config } from "@/lib/config";
 import { useWebSocket } from "@/lib/ws/useWebSocket";
 import { useQueryClient } from "@tanstack/react-query";
+import { useEngineStore } from "@/stores/engine-store";
+import { Play, Square } from "lucide-react";
 import type { ActivePosition } from "@/lib/api/types";
 
 export default function DashboardPage() {
   const qc = useQueryClient();
+
+  const isStarted = useEngineStore((s) => s.isStarted);
+  const isMarketHours = useEngineStore((s) => s.isMarketHours);
+  const hasActiveTrade = useEngineStore((s) => s.hasActiveTrade);
+  const canScanNewTrades = useEngineStore((s) => s.canScanNewTrades);
+  const activeSymbol = useEngineStore((s) => s.activeSymbol);
+  const startedBy = useEngineStore((s) => s.startedBy);
+  const engineLoading = useEngineStore((s) => s.loading);
+  const startEngine = useEngineStore((s) => s.start);
+  const stopEngine = useEngineStore((s) => s.stop);
 
   const workflow = useQuery({ queryKey: ["workflow", "active"], queryFn: getWorkflowActive });
   const risk = useQuery({ queryKey: ["risk", "daily"], queryFn: getDailyRisk });
@@ -49,6 +61,75 @@ export default function DashboardPage() {
       title="Command Center"
       subtitle="Live OS snapshot — regime, opportunities, approvals, and open risk."
     >
+      {/* Engine Status Banner */}
+      <Panel
+        className={cn(
+          "p-4 border",
+          hasActiveTrade
+            ? "border-amber-500/30 bg-amber-500/5"
+            : canScanNewTrades
+            ? "border-emerald-500/30 bg-emerald-500/5"
+            : "border-rose-500/30 bg-rose-500/5",
+        )}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Badge tone={hasActiveTrade ? "warn" : canScanNewTrades ? "profit" : "loss"}>
+              {hasActiveTrade
+                ? "🔒 SINGLE TRADE ACTIVE — SCANS PAUSED"
+                : canScanNewTrades
+                ? "🟢 SCANNERS ACTIVE"
+                : isStarted
+                ? "🌙 MARKET CLOSED (09:15-15:30 IST)"
+                : "🔴 ENGINE STOPPED"}
+            </Badge>
+            <div>
+              <p className="text-sm font-semibold text-white">
+                {hasActiveTrade
+                  ? `Active Position Open (${activeSymbol ?? "NIFTY"}) — New Trade Scans Paused`
+                  : canScanNewTrades
+                  ? `Trading OS Active & Scanning Market ${startedBy ? `(Operator: ${startedBy})` : ""}`
+                  : isStarted
+                  ? "Trading Engine Active — Paused Outside Indian Market Hours (09:15 - 15:30 IST)"
+                  : "Trading Engine Idle — Login & Click Start to Enable Automated Workflows"}
+              </p>
+              <p className="text-xs text-[var(--muted)]">
+                {hasActiveTrade
+                  ? "100% of tick stream processing is focused strictly on managing the open trade SL & targets."
+                  : canScanNewTrades
+                  ? "Strategy scanners and AI Governor workflows are evaluating NIFTY/BankNIFTY opportunities."
+                  : isStarted
+                  ? "Market hours enforcer active. Scanners automatically resume at 09:15 IST."
+                  : "No background trading operations will run until the system is started."}
+              </p>
+            </div>
+          </div>
+          <div>
+            {isStarted ? (
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={engineLoading}
+                onClick={() => stopEngine()}
+                className="flex items-center gap-1.5 font-semibold text-xs bg-rose-600 hover:bg-rose-700 text-white"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+                <span>Stop Engine</span>
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                disabled={engineLoading}
+                onClick={() => startEngine()}
+                className="flex items-center gap-1.5 font-semibold text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>Start Trading OS</span>
+              </Button>
+            )}
+          </div>
+        </div>
+      </Panel>
       {approval.data && (
         <Panel className="border-amber-400/30 bg-amber-500/5 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

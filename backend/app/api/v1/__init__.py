@@ -9,6 +9,7 @@ from backend.app.modules.ai_governor.api.router import router as ai_router
 from backend.app.modules.analytics.api.router import router as analytics_router
 from backend.app.modules.auth.api.router import router as auth_router
 from backend.app.modules.broker.api.router import router as broker_router
+from backend.app.modules.broker.api.oauth_public import router as broker_oauth_public_router
 from backend.app.modules.constitution.api.router import router as constitution_router
 from backend.app.modules.decision.api.router import router as decision_router
 from backend.app.modules.execution.api.router import router as execution_router
@@ -29,10 +30,10 @@ from backend.app.modules.trade_review.api.router import router as trade_review_r
 from backend.app.modules.trade_opportunity.api.router import router as opportunity_router
 from backend.app.modules.debate_engine.api.router import router as debate_router
 
-# Auth router is public — include it BEFORE the protected api_router
-# so its endpoints are NOT guarded by the JWT dependency.
+# Public routers — no JWT (auth + Upstox OAuth browser callback)
 auth_api_router = APIRouter()
 auth_api_router.include_router(auth_router, tags=["Auth"])
+auth_api_router.include_router(broker_oauth_public_router, tags=["Broker OAuth"])
 
 # Protected router — every route below requires a valid JWT + active user.
 api_router = APIRouter(dependencies=[Depends(get_current_user)])

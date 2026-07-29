@@ -110,3 +110,15 @@ export type MarketRegime = {
   timeframe?: string;
   [key: string]: unknown;
 };
+
+export type EngineStatus = {
+  is_started: boolean;
+  engine_state: "STOPPED" | "RUNNING" | string;
+  is_market_hours?: boolean;
+  has_active_trade?: boolean;
+  can_scan_new_trades?: boolean;
+  active_symbol?: string | null;
+  started_at?: string | null;
+  started_by?: string | null;
+};
+

@@ -250,6 +250,9 @@ async def test_order_manager_process_fill() -> None:
 @pytest.mark.asyncio
 async def test_execution_manager_success() -> None:
     settings = MagicMock(spec=Settings)
+    settings.is_live_trading = False
+    settings.allows_broker_orders = True
+    settings.account_balance = 100000.0
     repo = AsyncMock(spec=ExecutionRepository)
     cache = AsyncMock(spec=ExecutionCache)
     lock_manager = AsyncMock(spec=WorkflowLockManager)
@@ -303,6 +306,9 @@ async def test_execution_manager_success() -> None:
 @pytest.mark.asyncio
 async def test_execution_manager_transient_failure_retry() -> None:
     settings = MagicMock(spec=Settings)
+    settings.is_live_trading = False
+    settings.allows_broker_orders = True
+    settings.account_balance = 100000.0
     repo = AsyncMock(spec=ExecutionRepository)
     cache = AsyncMock(spec=ExecutionCache)
     lock_manager = AsyncMock(spec=WorkflowLockManager)

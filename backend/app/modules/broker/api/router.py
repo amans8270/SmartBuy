@@ -1,10 +1,11 @@
-"""Broker API router."""
+"""Broker API router (JWT-protected). OAuth callback is public — see oauth_public.py."""
 
 from uuid import UUID
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from typing_extensions import Annotated
 
+from backend.app.api.dependencies import CurrentUserIdDep
 from backend.app.core.dependency_injection.container import Container, get_container
 from backend.app.modules.broker.domain.entities import BrokerOrder, FundsResponse, BrokerProfile, BrokerToken, BrokerPosition, BrokerHolding
 
@@ -13,28 +14,14 @@ ContainerDep = Annotated[Container, Depends(get_container)]
 
 
 @router.get("/login")
-async def get_login_url(container: ContainerDep) -> dict[str, str]:
-    """Retrieve the Upstox OAuth login authorization URL."""
-    url = container.broker_oauth_service.get_authorization_url()
-    return {"url": url}
-
-
-@router.get("/callback")
-async def oauth_callback(code: str, container: ContainerDep) -> dict[str, Any]:
-    """Callback endpoint for Upstox OAuth redirect. Exchanges code for token."""
-    try:
-        token = await container.broker_connection.authenticate(code)
-        return {
-            "status": "success",
-            "message": "Authentication successful.",
-            "client_id": token.client_id,
-            "expires_at": token.expires_at.isoformat(),
-        }
-    except Exception as ex:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"OAuth authentication failed: {str(ex)}",
-        )
+async def get_login_url(
+    container: ContainerDep,
+    user_id: CurrentUserIdDep,
+) -> dict[str, str]:
+    """Return Upstox OAuth URL with signed state bound to the current user."""
+    state = container.broker_oauth_service.create_oauth_state(user_id)
+    url = container.broker_oauth_service.get_authorization_url(state=state)
+    return {"url": url, "state": state}
 
 
 @router.post("/logout")

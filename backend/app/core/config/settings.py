@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
     startup_connect_external: bool = False
+    # When True (default), API still starts if DB/Redis/Rabbit are down (degraded).
+    # Set False only when you want hard fail-fast crash loops.
+    startup_allow_degraded: bool = True
 
     database_url: str = "postgresql+asyncpg://smartbuy:smartbuy@postgres:5432/smartbuy"
     database_pool_size: int = Field(default=10, ge=1)
@@ -82,9 +85,14 @@ class Settings(BaseSettings):
     upstox_client_id: str = ""
     upstox_client_secret: str = ""
     upstox_redirect_uri: str = ""
+    upstox_access_token: str = ""
+    # Long-lived analytics token (1 year) — read-only: market data, streaming, portfolio (with static IP)
+    upstox_analytics_token: str = ""
     upstox_base_url: str = "https://api.upstox.com/v2"
     upstox_ws_url: str = "wss://api.upstox.com/v2"
     encryption_key: str = ""
+    # Where browser lands after Upstox OAuth callback succeeds/fails (frontend route)
+    oauth_frontend_redirect_url: str = "http://localhost:3000/broker/connected"
 
     # Execution
     execution_monitor_timeout_seconds: float = Field(default=10.0, gt=0)

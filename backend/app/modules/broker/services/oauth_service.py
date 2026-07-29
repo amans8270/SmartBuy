@@ -1,10 +1,19 @@
 """OAuth Authentication service for Upstox."""
 
-from datetime import UTC, datetime, timedelta
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+import time
 import urllib.parse
+from datetime import UTC, datetime, timedelta
 from typing import Optional
+from uuid import UUID
+
 import httpx
 import structlog
+
 from backend.app.core.config.settings import Settings
 from backend.app.modules.broker.domain.entities import BrokerToken
 from backend.app.modules.broker.exceptions import AuthenticationException
@@ -12,6 +21,8 @@ from backend.app.modules.broker.repositories.token_repository import TokenReposi
 from backend.app.modules.broker.services.token_manager import TokenManager
 
 logger = structlog.get_logger(__name__)
+
+_STATE_TTL_SECONDS = 600  # 10 minutes
 
 
 class OAuthService:
@@ -30,6 +41,39 @@ class OAuthService:
         self._client_secret = settings.upstox_client_secret
         self._redirect_uri = settings.upstox_redirect_uri
         self._token_url = f"{settings.upstox_base_url.rstrip('/')}/oauth/token"
+
+    def _state_secret(self) -> bytes:
+        material = f"{self._settings.jwt_secret_key}:{self._client_id}:upstox-oauth"
+        return hashlib.sha256(material.encode("utf-8")).digest()
+
+    def create_oauth_state(self, user_id: UUID | str | None = None) -> str:
+        """Create a signed OAuth state to prevent CSRF on the public callback."""
+        nonce = secrets.token_urlsafe(16)
+        ts = str(int(time.time()))
+        uid = str(user_id) if user_id else "anonymous"
+        payload = f"{uid}.{ts}.{nonce}"
+        sig = hmac.new(self._state_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        return f"{payload}.{sig}"
+
+    def validate_oauth_state(self, state: str | None) -> str | None:
+        """Validate signed state. Returns user_id string (or 'anonymous') if valid."""
+        if not state:
+            return None
+        parts = state.split(".")
+        if len(parts) != 4:
+            return None
+        uid, ts, nonce, sig = parts
+        payload = f"{uid}.{ts}.{nonce}"
+        expected = hmac.new(self._state_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, sig):
+            return None
+        try:
+            issued = int(ts)
+        except ValueError:
+            return None
+        if abs(time.time() - issued) > _STATE_TTL_SECONDS:
+            return None
+        return uid
 
     def get_authorization_url(self, state: Optional[str] = None) -> str:
         """Construct the login page redirect URL."""

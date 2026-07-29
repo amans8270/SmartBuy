@@ -15,6 +15,7 @@ from backend.app.core.events.repositories import (
 )
 from backend.app.core.rabbitmq.manager import RabbitMQManager
 from backend.app.core.redis.manager import RedisManager
+from backend.app.core.services.engine_control import EngineControlService
 from backend.app.core.services.health import HealthService
 from backend.app.core.services.status import StatusService
 from backend.app.core.services.version import VersionService
@@ -252,6 +253,7 @@ class Container:
         self.constitution_audit_service = ConstitutionAuditService(self.event_publisher)
         self.version_service = VersionService(settings)
         self.status_service = StatusService(settings=settings, started_at=self.started_at)
+        self.engine_control_service = EngineControlService(redis_manager=self.redis_manager)
         self.health_service = HealthService(
             settings=settings,
             started_at=self.started_at,
@@ -375,23 +377,131 @@ class Container:
 
         # Research repository shared by ResearchDepartment + AIOrchestrator
         self.research_repository = ResearchRepository(self.database_manager)
+        self.health_service = HealthService(
+            settings=settings,
+            started_at=self.started_at,
+            database_manager=self.database_manager,
+            redis_manager=self.redis_manager,
+            rabbitmq_manager=self.rabbitmq_manager,
+        )
+
+        from backend.app.modules.market_data.publishers.market_publisher import MarketPublisher
+        from backend.app.modules.market_data.services.instrument_manager import InstrumentManager
+        from backend.app.modules.market_data.builders.market_snapshot_builder import MarketSnapshotBuilder
+        from backend.app.modules.market_data.services.market_coordinator import MarketDataCoordinator
+        from backend.app.modules.market_data.consumers.broker_consumer import BrokerConsumer
+        from backend.app.modules.market_data.services.replay_manager import ReplayManager
+
+        self.persistence_service = PersistenceService(self.database_manager)
+        self.cache_manager = CacheManager(self.redis_manager)
+        self.market_validator = MarketValidator()
+        self.market_publisher = MarketPublisher(self.event_publisher)
+        self.replay_manager = ReplayManager(self.database_manager, self.market_publisher)
+        self.instrument_manager = InstrumentManager(self.persistence_service, self.cache_manager)
+
+        self.candle_repository = CandleRepository(self.database_manager)
+        self.tick_repository = TickRepository(self.database_manager)
+        self.option_chain_repository = OptionChainRepository(self.database_manager)
+
+        self.candle_builder = CandleBuilder(
+            persistence_service=self.persistence_service,
+            cache_manager=self.cache_manager,
+            publisher=self.market_publisher,
+        )
+        self.tick_processor = TickProcessor(
+            validator=self.market_validator,
+            persistence_service=self.persistence_service,
+            cache_manager=self.cache_manager,
+            publisher=self.market_publisher,
+            candle_builder=self.candle_builder,
+        )
+        self.option_chain_processor = OptionChainProcessor(
+            persistence_service=self.persistence_service,
+            cache_manager=self.cache_manager,
+            publisher=self.market_publisher,
+        )
+        self.market_session_service = MarketSessionService(
+            database_manager=self.database_manager,
+            event_publisher=self.event_publisher,
+        )
+        self.snapshot_builder = MarketSnapshotBuilder(
+            persistence_service=self.persistence_service,
+            cache_manager=self.cache_manager,
+            candle_builder=self.candle_builder,
+        )
+        self.market_coordinator = MarketDataCoordinator(
+            tick_processor=self.tick_processor,
+            option_chain_processor=self.option_chain_processor,
+            market_session_service=self.market_session_service,
+            instrument_manager=self.instrument_manager,
+            persistence_service=self.persistence_service,
+            cache_manager=self.cache_manager,
+            snapshot_builder=self.snapshot_builder,
+            publisher=self.market_publisher,
+        )
+        self.broker_consumer = BrokerConsumer(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            coordinator=self.market_coordinator,
+        )
+        self.event_bus.register_subscriber("broker_market_data", self.broker_consumer)
+
+        self.market_feed = MockMarketFeed()
+        self.market_data_service = MarketDataService(
+            feed=self.market_feed,
+            tick_processor=self.tick_processor,
+            option_chain_processor=self.option_chain_processor,
+            market_session_service=self.market_session_service,
+            candle_repository=self.candle_repository,
+            option_chain_repository=self.option_chain_repository,
+            tick_repository=self.tick_repository,
+            candle_builder=self.candle_builder,
+        )
+
+        # Indicator Engine Module
+        self.indicator_engine_service = IndicatorEngineService(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            redis_manager=self.redis_manager,
+            candle_repository=self.candle_repository,
+            event_publisher=self.event_publisher,
+            database_manager=self.database_manager,
+            market_data_service=self.market_data_service,
+        )
+        self.event_bus.register_subscriber("indicator_engine", self.indicator_engine_service)
+
+        # Market Regime Engine Module
+        self.regime_repository = RegimeRepository(self.database_manager)
+        self.regime_detector = RegimeDetector(
+            candle_repository=self.candle_repository,
+            regime_repository=self.regime_repository,
+            redis_manager=self.redis_manager,
+            event_publisher=self.event_publisher,
+        )
+        self.regime_coordinator = RegimeCoordinator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            candle_repository=self.candle_repository,
+            regime_repository=self.regime_repository,
+            redis_manager=self.redis_manager,
+            event_publisher=self.event_publisher,
+            market_data_service=self.market_data_service,
+            indicator_engine_service=self.indicator_engine_service,
+        )
+        self.event_bus.register_subscriber("market_regime", self.regime_coordinator)
+
+
+        # Research repository shared by ResearchDepartment + AIOrchestrator
+        self.research_repository = ResearchRepository(self.database_manager)
         self.recommendation_repository = RecommendationRepository(self.database_manager)
         self.agent_score_repository = AgentScoreRepository(self.database_manager)
         self.prompt_registry = PromptRegistry(self.agent_score_repository)
 
         # Keep legacy ResearchDepartment available for direct ResearchRequested flows,
         # but do NOT register it on the bus — AIOrchestrator owns the "research" queue.
-        self.research_department = ResearchDepartment(
-            rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
-            settings=self.settings,
-            redis_manager=self.redis_manager,
-            candle_repository=self.candle_repository,
-            option_chain_repository=self.option_chain_repository,
-            research_repository=self.research_repository,
-            event_publisher=self.event_publisher,
-        )
-
         # AI Organization Foundation: AI Governor orchestrator
         self.governor_service = Governor(
             rabbitmq_manager=self.rabbitmq_manager,
@@ -403,10 +513,9 @@ class Container:
             recommendation_repository=self.recommendation_repository,
             regime_repository=self.regime_repository,
             event_publisher=self.event_publisher,
+            engine_control_service=self.engine_control_service,
         )
         self.event_bus.register_subscriber("ai_governor", self.governor_service)
-
-        # Phase 6: Risk Department
         self.risk_repository = RiskRepository(self.database_manager)
         self.risk_department = RiskDepartment(
             rabbitmq_manager=self.rabbitmq_manager,
@@ -419,14 +528,35 @@ class Container:
         )
         self.event_bus.register_subscriber("risk", self.risk_department)
 
-        # Phase 7: Position Department (Instantiate repo early for PaperBrokerConnection)
+        # Phase 7: Position Department
         self.position_repository = PositionRepository(self.database_manager)
+        self.position_cache = PositionCache(self.redis_manager)
+        self.position_manager = PositionManager(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            position_repository=self.position_repository,
+            event_publisher=self.event_publisher,
+            cache=self.position_cache,
+        )
+        self.event_bus.register_subscriber("position", self.position_manager)
+
+        self.exit_rec_repository = ExitRecommendationRepository(self.database_manager)
+        self.exit_engine = ExitEngine(llm_client=self.llm_client)
+        self.position_coordinator = PositionCoordinator(
+            rabbitmq_manager=self.rabbitmq_manager,
+            dead_letter_repository=self.dead_letter_queue_repository,
+            settings=self.settings,
+            position_manager=self.position_manager,
+            exit_engine=self.exit_engine,
+            exit_rec_repository=self.exit_rec_repository,
+            event_publisher=self.event_publisher,
+        )
+        self.event_bus.register_subscriber("ai_position", self.position_coordinator)
 
         # Phase 9: Paper Trading dependencies
         self.paper_repository = PaperRepository(self.database_manager)
         self.paper_account_manager = PaperAccountManager(self.paper_repository)
-
-        # Phase 6: Broker Engine
         from backend.app.modules.broker.repositories.token_repository import TokenRepository as BrokerTokenRepository
         from backend.app.modules.broker.repositories.order_repository import OrderRepository as BrokerOrderRepository
         from backend.app.modules.broker.repositories.position_repository import PositionRepository as BrokerPositionRepository
@@ -564,34 +694,6 @@ class Container:
             repository=self.execution_repository,
         )
         self.event_bus.register_subscriber("execution", self.execution_coordinator)
-
-        # Phase 7: Position Department
-        self.position_cache = PositionCache(self.redis_manager)
-        self.position_manager = PositionManager(
-            rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
-            settings=self.settings,
-            position_repository=self.position_repository,
-            event_publisher=self.event_publisher,
-            cache=self.position_cache,
-        )
-        self.position_health_service = PositionHealthService(self.position_repository)
-        self.position_replay_processor = PositionReplayProcessor(self.position_repository)
-        self.event_bus.register_subscriber("position", self.position_manager)
-
-        # AI Position Department (cognitive overlay)
-        self.exit_rec_repository = ExitRecommendationRepository(self.database_manager)
-        self.exit_engine = ExitEngine(self.llm_client)
-        self.position_coordinator = PositionCoordinator(
-            rabbitmq_manager=self.rabbitmq_manager,
-            dead_letter_repository=self.dead_letter_queue_repository,
-            settings=self.settings,
-            position_manager=self.position_manager,
-            exit_engine=self.exit_engine,
-            exit_rec_repository=self.exit_rec_repository,
-            event_publisher=self.event_publisher,
-        )
-        self.event_bus.register_subscriber("ai_position", self.position_coordinator)
 
         # Phase 8: Learning Department
         self.learning_repository = LearningRepository(self.database_manager)
@@ -887,17 +989,75 @@ class Container:
         return self.governor_service
 
     async def startup(self) -> None:
-        """Start infrastructure managers and mock feeds when configured to fail fast."""
+        """Start infrastructure managers.
 
+        Order matters: connect DB/Redis/Rabbit before any service that queries them.
+        Position/timeout init is best-effort so a transient DB outage does not
+        crash-loop the entire process (liveness stays up; readiness reflects deps).
+        """
+        import structlog
+
+        log = structlog.get_logger(__name__)
+        external_errors: list[str] = []
+
+        if self.settings.startup_connect_external:
+            connectors = (
+                ("database", self.database_manager.connect),
+                ("redis", self.redis_manager.connect),
+                ("rabbitmq", self.rabbitmq_manager.connect),
+            )
+            for name, connect_fn in connectors:
+                try:
+                    await connect_fn()
+                except Exception as exc:
+                    msg = f"{name}: {exc}"
+                    external_errors.append(msg)
+                    log.error("startup_external_connect_failed", dependency=name, error=str(exc))
+
+            if "sqlite" in self.settings.database_url:
+                try:
+                    from backend.app.core.database.models import Base
+                    async with self.database_manager.engine.begin() as conn:
+                        await conn.run_sync(Base.metadata.create_all)
+                    log.info("sqlite_tables_created_successfully")
+                except Exception as exc:
+                    log.error("sqlite_table_creation_failed", error=str(exc))
+
+            if external_errors and not getattr(self.settings, "startup_allow_degraded", True):
+                raise RuntimeError(
+                    "Startup aborted — external dependencies unavailable: "
+                    + "; ".join(external_errors)
+                )
+
+            if not external_errors:
+                try:
+                    await self.market_data_service.start()
+                except Exception as exc:
+                    log.error("market_data_start_failed", error=str(exc))
+                try:
+                    await self.strategy_engine.initialize_strategies()
+                except Exception as exc:
+                    log.error("strategy_engine_init_failed", error=str(exc))
+
+        # Always start timeout loops (they handle their own DB errors)
         self.approval_timeout_service.start()
         await self.trade_review_timeout_service.start()
-        await self.position_manager.initialize()
-        if self.settings.startup_connect_external:
-            await self.database_manager.connect()
-            await self.redis_manager.connect()
-            await self.rabbitmq_manager.connect()
-            await self.market_data_service.start()
-            await self.strategy_engine.initialize_strategies()
+
+        # Never hard-crash the process if positions table / DB is unreachable
+        try:
+            await self.position_manager.initialize()
+        except Exception as exc:
+            log.error("position_manager_initialize_failed", error=str(exc))
+
+        if external_errors:
+            log.warning(
+                "startup_degraded_mode",
+                errors=external_errors,
+                hint=(
+                    "If database error mentions IPv6, set SMARTBUY_DATABASE_URL to the "
+                    "Supabase pooler (port 6543, host *.pooler.supabase.com)."
+                ),
+            )
 
     async def shutdown(self) -> None:
         """Close infrastructure resources in reverse dependency order."""

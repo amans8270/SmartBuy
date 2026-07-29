@@ -40,11 +40,54 @@ class UpstoxRestClient:
         await self._client.aclose()
 
     async def _get_access_token(self) -> Optional[str]:
-        """Retrieve and decrypt the active access token."""
+        """Retrieve the active trading access token (OAuth short-lived, renewed daily)."""
         token = await self._token_repository.get(self._client_id)
+        if token:
+            return self._token_manager.decrypt(token.access_token)
+        if self._settings.upstox_access_token:
+            return self._settings.upstox_access_token
+        return None
+
+    def _get_analytics_token(self) -> Optional[str]:
+        """Return the long-lived analytics token (1-year validity, read-only market data)."""
+        return self._settings.upstox_analytics_token or None
+
+    async def analytics_request(
+        self,
+        method: str,
+        path: str,
+        params: Optional[Mapping[str, Any]] = None,
+        json: Optional[Any] = None,
+        headers: Optional[dict[str, str]] = None,
+        max_retries: int = 3,
+        backoff_factor: float = 1.5,
+    ) -> Any:
+        """Execute requests using the long-lived Analytics Token (read-only market data / streaming).
+
+        Falls back to the regular access token if no analytics token is configured.
+        """
+        token = self._get_analytics_token()
         if not token:
-            return None
-        return self._token_manager.decrypt(token.access_token)
+            # Graceful fallback: try the short-lived OAuth token instead
+            token = await self._get_access_token()
+        if not token:
+            raise AuthenticationException(
+                "No analytics or access token configured. "
+                "Set SMARTBUY_UPSTOX_ANALYTICS_TOKEN or complete OAuth login."
+            )
+        extra_headers = dict(headers or {})
+        extra_headers["Authorization"] = f"Bearer {token}"
+        extra_headers["Accept"] = "application/json"
+        return await self.request(
+            method=method,
+            path=path,
+            params=params,
+            json=json,
+            headers=extra_headers,
+            requires_auth=False,  # auth header already injected above
+            max_retries=max_retries,
+            backoff_factor=backoff_factor,
+        )
 
     async def request(
         self,
@@ -60,13 +103,14 @@ class UpstoxRestClient:
         """Execute async HTTP requests with retries, exponential backoff, and auth header injection."""
         url = f"{self._base_url}/{path.lstrip('/')}"
         req_headers = dict(headers or {})
-        
+
         if requires_auth:
             token = await self._get_access_token()
             if not token:
                 raise AuthenticationException("No active token session found. Please log in.")
             req_headers["Authorization"] = f"Bearer {token}"
             req_headers["Accept"] = "application/json"
+
 
         last_ex: Optional[Exception] = None
         for attempt in range(1, max_retries + 1):

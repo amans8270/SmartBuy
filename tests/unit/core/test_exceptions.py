@@ -57,7 +57,9 @@ async def test_validation_exception_handler_rethrows_unknown_exception() -> None
 
 
 async def test_unhandled_exception_handler_hides_details_in_production() -> None:
-    handler = unhandled_exception_handler_factory(Settings(environment=Environment.PRODUCTION))
+    handler = unhandled_exception_handler_factory(
+        Settings(environment=Environment.PRODUCTION, startup_connect_external=True)
+    )
 
     response = await handler(None, RuntimeError("secret"))  # type: ignore[arg-type]
 

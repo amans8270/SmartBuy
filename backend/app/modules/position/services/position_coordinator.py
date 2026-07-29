@@ -41,6 +41,8 @@ from backend.app.shared.events.indicator import ATRUpdated, IndicatorsCalculated
 from backend.app.shared.events.market import OptionChainUpdated, TickReceived
 from backend.app.shared.events.position import BrokerOrderUpdated, BrokerPositionUpdated
 
+from backend.app.core.services.engine_control import EngineControlService
+
 logger = structlog.get_logger(__name__)
 
 
@@ -55,6 +57,7 @@ class PositionCoordinator(EventSubscriber):
         repository: PositionRepository,
         cache: PositionCache,
         event_publisher: EventPublisher,
+        engine_control_service: Optional[EngineControlService] = None,
     ) -> None:
         super().__init__(
             rabbitmq_manager=rabbitmq_manager,
@@ -65,6 +68,7 @@ class PositionCoordinator(EventSubscriber):
         self._repo = repository
         self._cache = cache
         self._pub = PositionPublisher(event_publisher, repository)
+        self._engine_control_service = engine_control_service
 
         # Internal Engines
         self.state_machine = PositionStateMachine()
@@ -151,6 +155,10 @@ class PositionCoordinator(EventSubscriber):
             new_position = new_position.transition_to(PositionStatus.ACTIVE)
 
             self._active_position = new_position
+            if self._engine_control_service:
+                await self._engine_control_service.set_active_position(
+                    new_position.symbol, str(event.correlation_id)
+                )
             await self._repo.save(new_position)
             await self._cache.cache_position(new_position)
 
@@ -231,47 +239,70 @@ class PositionCoordinator(EventSubscriber):
                     reason="Target 1 hit",
                 )
 
-            # 3. Check Trailing stop-loss
-            should_trail, trail_sl = self.trailing_stop_engine.calculate_trailing_stop(
+            # 3. Check +1.75% Gain Lock & Trailing stop-loss
+            should_lock, lock_sl, lock_reason = self.trailing_stop_engine.calculate_1_75_trailing_stop(
                 updated_pos,
                 atr=self._last_atr,
-                volatility=self._last_volatility,
-                trend_strength=self._last_trend_strength,
-                time_to_expiry_days=5.0,  # Assume default 5 days remaining for simulation
+                ema9=0.0,
             )
-            if should_trail and trail_sl > updated_pos.current_stop_loss:
-                # Validate sl adjustments
-                self.stop_loss_engine.validate_modification(updated_pos, trail_sl)
-
+            if should_lock and lock_sl > updated_pos.current_stop_loss:
                 old_sl = updated_pos.current_stop_loss
-                updated_pos = updated_pos.model_copy(update={"current_stop_loss": trail_sl, "status": PositionStatus.TRAILING})
+                updated_pos = updated_pos.model_copy(
+                    update={"current_stop_loss": lock_sl, "status": PositionStatus.TRAILING}
+                )
                 self._active_position = updated_pos
                 await self._repo.update(updated_pos)
                 await self._cache.cache_position(updated_pos)
 
-                await self._repo.save_trailing_history(
-                    TrailingHistoryItem(
-                        position_id=updated_pos.position_id,
-                        atr=self._last_atr,
-                        volatility=self._last_volatility,
-                        trend_strength=self._last_trend_strength,
-                        sl_moved=True,
-                    )
-                )
                 await self.timeline.log_event(
                     position_id=updated_pos.position_id,
                     correlation_id=updated_pos.correlation_id,
-                    event_type="TRAILING_ACTIVATED",
-                    message=f"Stop-loss trailed from {old_sl} to {trail_sl}.",
+                    event_type="STOP_LOSS_LOCKED_1.75_PCT",
+                    message=f"Position reached +1.75% return threshold. Stop-loss shifted to lock gains ({old_sl} -> {lock_sl}).",
                 )
-                await self._pub.publish_trailing_activated(
-                    position_id=updated_pos.position_id,
-                    correlation_id=updated_pos.correlation_id,
+            else:
+                should_trail, trail_sl = self.trailing_stop_engine.calculate_trailing_stop(
+                    updated_pos,
                     atr=self._last_atr,
                     volatility=self._last_volatility,
-                    initial_sl=old_sl,
-                    new_sl=trail_sl,
+                    trend_strength=self._last_trend_strength,
+                    time_to_expiry_days=5.0,  # Assume default 5 days remaining for simulation
                 )
+                if should_trail and trail_sl > updated_pos.current_stop_loss:
+                    # Validate sl adjustments
+                    self.stop_loss_engine.validate_modification(updated_pos, trail_sl)
+
+                    old_sl = updated_pos.current_stop_loss
+                    updated_pos = updated_pos.model_copy(
+                        update={"current_stop_loss": trail_sl, "status": PositionStatus.TRAILING}
+                    )
+                    self._active_position = updated_pos
+                    await self._repo.update(updated_pos)
+                    await self._cache.cache_position(updated_pos)
+
+                    await self._repo.save_trailing_history(
+                        TrailingHistoryItem(
+                            position_id=updated_pos.position_id,
+                            atr=self._last_atr,
+                            volatility=self._last_volatility,
+                            trend_strength=self._last_trend_strength,
+                            sl_moved=True,
+                        )
+                    )
+                    await self.timeline.log_event(
+                        position_id=updated_pos.position_id,
+                        correlation_id=updated_pos.correlation_id,
+                        event_type="TRAILING_ACTIVATED",
+                        message=f"Stop-loss trailed from {old_sl} to {trail_sl}.",
+                    )
+                    await self._pub.publish_trailing_activated(
+                        position_id=updated_pos.position_id,
+                        correlation_id=updated_pos.correlation_id,
+                        atr=self._last_atr,
+                        volatility=self._last_volatility,
+                        initial_sl=old_sl,
+                        new_sl=trail_sl,
+                    )
 
             # 4. Evaluate Exit Signals
             manual_exit = False
@@ -428,6 +459,8 @@ class PositionCoordinator(EventSubscriber):
                     }
                 )
                 self._active_position = None
+                if self._engine_control_service:
+                    await self._engine_control_service.clear_active_position()
                 await self._repo.update(closed)
                 await self._cache.clear()
 

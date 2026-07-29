@@ -22,7 +22,7 @@ class MarketDataService:
     async def get_option_chain(self, symbol: str, expiry: str) -> OptionChain:
         """Fetch option contracts for a symbol and expiry."""
         params = {"instrument_key": symbol, "expiry_date": expiry}
-        res = await self._rest_client.request("GET", "option/chain", params=params)
+        res = await self._rest_client.analytics_request("GET", "option/chain", params=params)
         data = res.get("data", [])
         
         contracts = []
@@ -52,7 +52,7 @@ class MarketDataService:
 
     async def get_market_quote(self, symbol: str) -> MarketQuote:
         """Fetch market depth/LTP quotes from Upstox API."""
-        res = await self._rest_client.request("GET", "market-quote/quotes", params={"symbol": symbol})
+        res = await self._rest_client.analytics_request("GET", "market-quote/quotes", params={"symbol": symbol})
         
         # Upstox returns keys mapping symbol name to details
         data_map = res.get("data", {})
@@ -96,7 +96,7 @@ class MarketDataService:
         # Upstox historical candles URL structure: /historical-candle/{symbol}/{interval}/{to_date}/{from_date}
         # In this implementation, let's request the standard endpoint
         path = f"historical-candle/{symbol}/{interval}"
-        res = await self._rest_client.request("GET", path)
+        res = await self._rest_client.analytics_request("GET", path)
         
         candles_list = res.get("data", {}).get("candles", [])
         

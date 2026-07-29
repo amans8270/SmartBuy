@@ -25,6 +25,7 @@ class RiskRulesValidator(BaseRuleValidator):
         return [
             self._validate_daily_loss_remaining(context),
             self._validate_calculated_quantity(context),
+            self._validate_risk_reward_ratio(context),
         ]
 
     def _validate_daily_loss_remaining(self, context: ValidationContext) -> RuleEvaluation:
@@ -70,3 +71,42 @@ class RiskRulesValidator(BaseRuleValidator):
             self.category,
             "Calculated quantity is positive.",
         )
+
+    def _validate_risk_reward_ratio(self, context: ValidationContext) -> RuleEvaluation:
+        rec_data = getattr(context, "recommendation_data", None)
+        if rec_data is None:
+            return passed(
+                "RULE_RISK_MIN_RR_RATIO",
+                self.category,
+                "Recommendation data absent, skipping R:R ratio check.",
+            )
+
+        entry = getattr(rec_data, "entry_price", 0.0) or 0.0
+        stop = getattr(rec_data, "stop_loss", 0.0) or 0.0
+        target = getattr(rec_data, "target_1", 0.0) or 0.0
+
+        if entry <= 0 or stop <= 0 or target <= 0 or entry == stop:
+            return passed(
+                "RULE_RISK_MIN_RR_RATIO",
+                self.category,
+                "Incomplete price targets, skipping R:R ratio check.",
+            )
+
+        risk = abs(entry - stop)
+        reward = abs(target - entry)
+        rr_ratio = reward / risk if risk > 0 else 0.0
+
+        if rr_ratio < 2.0:
+            return failed(
+                "RULE_RISK_MIN_RR_RATIO",
+                self.category,
+                "SUBPAR_RISK_REWARD_RATIO",
+                f"Risk to reward ratio {rr_ratio:.2f}:1 is below the minimum required 2.0:1 threshold.",
+            )
+
+        return passed(
+            "RULE_RISK_MIN_RR_RATIO",
+            self.category,
+            f"Risk to reward ratio {rr_ratio:.2f}:1 meets minimum 2.0:1 threshold.",
+        )
+

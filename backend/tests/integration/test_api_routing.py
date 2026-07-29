@@ -24,6 +24,11 @@ def api_fixtures():
     mock_container.event_publisher = MagicMock()
     mock_container.event_publisher.publish = AsyncMock()
 
+    # Approval mocks
+    mock_container.approval_repository = MagicMock()
+    mock_container.approval_repository.get_pending_session = AsyncMock(return_value=None)
+    mock_container.approval_session_manager = MagicMock()
+
     # Governor mocks
     mock_container.governor = MagicMock()
     mock_container.governor.get_active_workflow = MagicMock(return_value=None)
@@ -39,8 +44,24 @@ def api_fixtures():
     mock_container.position_manager.get_active_position = MagicMock(return_value=None)
 
     # Configure application
+    from backend.app.api.dependencies import get_current_user
+    from backend.app.modules.auth.domain.entities import User
+    from backend.app.modules.auth.domain.enums import UserRole
+    from datetime import datetime, UTC
+    now = datetime.now(UTC)
+    mock_user = User(
+        id=uuid4(),
+        email="trader@smartbuy.local",
+        username="trader",
+        role=UserRole.TRADER,
+        is_active=True,
+        created_at=now,
+        updated_at=now,
+    )
+
     app = create_application()
     app.dependency_overrides[get_container] = lambda: mock_container
+    app.dependency_overrides[get_current_user] = lambda: mock_user
     app.state.container = mock_container
 
     client = TestClient(app)
@@ -53,8 +74,7 @@ def api_fixtures():
 
 def test_approval_pending_404_when_idle(api_fixtures) -> None:
     client, container = api_fixtures
-    # Governor returns None or IDLE workflow context
-    container.governor.get_active_workflow.return_value = None
+    container.approval_repository.get_pending_session = AsyncMock(return_value=None)
 
     response = client.get("/api/v1/approval/pending")
     assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -62,58 +82,35 @@ def test_approval_pending_404_when_idle(api_fixtures) -> None:
 
 def test_approval_rejects_invalid_state(api_fixtures) -> None:
     client, container = api_fixtures
-    correlation_id = uuid4()
+    approval_id = uuid4()
 
-    # Mock Governor context to be in ANALYZING (not WAITING_FOR_APPROVAL)
-    context = WorkflowContext(
-        correlation_id=correlation_id,
-        ai_state=AIOperationalState.ANALYZING,
+    from backend.app.modules.approval.domain.exceptions import ApprovalException
+    container.approval_session_manager.approve_session = AsyncMock(
+        side_effect=ApprovalException("Workflow is not awaiting approval")
     )
-    container.governor.get_active_workflow.return_value = context
 
-    response = client.post(f"/api/v1/approval/{correlation_id}/approve")
+    response = client.post("/api/v1/approval/approve", json={"approval_id": str(approval_id)})
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert "Workflow is not awaiting approval" in response.json()["detail"]
 
 
 def test_approval_publishes_event(api_fixtures) -> None:
     client, container = api_fixtures
+    approval_id = uuid4()
     correlation_id = uuid4()
 
-    # Mock Governor context in WAITING_FOR_APPROVAL
-    rec = TradeRecommendation(
-        correlation_id=correlation_id,
-        action="BUY",
-        symbol="NIFTY24500CE",
-        option_type="CE",
-        strike_price=24500.0,
-        entry_price=150.0,
-        stop_loss=130.0,
-        target_1=180.0,
-        quantity=50,
-        probability_score=85.0,
-        confidence_score=75.0,
-        risk_reward_ratio=1.5,
-        reasoning="Bullish break",
-        key_factors=["RSI > 50"],
-    )
-    context = WorkflowContext(
-        correlation_id=correlation_id,
-        ai_state=AIOperationalState.WAITING_FOR_APPROVAL,
-        recommendation=rec,
-    )
-    container.governor.get_active_workflow.return_value = context
+    mock_archived = MagicMock()
+    mock_archived.approval_id = approval_id
+    mock_archived.correlation_id = correlation_id
+    mock_archived.status = "APPROVED"
+
+    container.approval_session_manager.approve_session = AsyncMock(return_value=mock_archived)
 
     # Hit approve
-    response = client.post(f"/api/v1/approval/{correlation_id}/approve")
+    response = client.post("/api/v1/approval/approve", json={"approval_id": str(approval_id)})
     assert response.status_code == status.HTTP_200_OK
     assert response.json()["success"] is True
-
-    # Assert event was published
-    container.event_publisher.publish.assert_called_once()
-    event = container.event_publisher.publish.call_args[0][0]
-    assert event.event_name == "UserApproved"
-    assert event.correlation_id == correlation_id
+    assert response.json()["data"]["approval_id"] == str(approval_id)
 
 
 def _get_all_paths(routes_list) -> list[str]:

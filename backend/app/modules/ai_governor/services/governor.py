@@ -15,6 +15,7 @@ from backend.app.core.rabbitmq.manager import RabbitMQManager
 from backend.app.core.redis.manager import RedisManager
 from backend.app.core.state_machine.machine import StateMachine
 from backend.app.core.state_machine.models import SystemState
+from backend.app.core.services.engine_control import EngineControlService
 from backend.app.modules.ai_governor.domain.context import WorkflowContext
 from backend.app.modules.ai_governor.domain.enums import AIOperationalState
 from backend.app.modules.decision.repositories.recommendation_repository import (
@@ -44,6 +45,7 @@ class Governor(EventSubscriber):
         recommendation_repository: RecommendationRepository,
         regime_repository: RegimeRepository,
         event_publisher: EventPublisher,
+        engine_control_service: EngineControlService | None = None,
     ) -> None:
         super().__init__(
             rabbitmq_manager=rabbitmq_manager,
@@ -57,6 +59,7 @@ class Governor(EventSubscriber):
         self._recommendation_repository = recommendation_repository
         self._regime_repository = regime_repository
         self._event_publisher = event_publisher
+        self._engine_control_service = engine_control_service
 
         # Active workflows dictionary: workflow_id -> WorkflowContext
         self._active_workflows: dict[UUID, WorkflowContext] = {}
@@ -79,7 +82,16 @@ class Governor(EventSubscriber):
     @handle(SignalDetected)
     async def on_signal_detected(self, event: SignalDetected) -> None:
         """Create active workflow, load indicators/regime, drive state transitions, and request research."""
+        if self._engine_control_service and not await self._engine_control_service.can_scan_new_trades():
+            logger.info(
+                "new_trades_paused_ignoring_signal",
+                symbol=event.symbol,
+                is_market_hours=self._engine_control_service.is_indian_market_hours(),
+            )
+            return
+
         workflow_id = uuid4()
+
         correlation_id = event.correlation_id
         symbol = event.symbol
         timeframe = event.timeframe

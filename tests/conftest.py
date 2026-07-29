@@ -5,6 +5,7 @@ import sys
 import asyncio
 
 # Force safe test environment variables before anything else loads
+os.environ["SMARTBUY_ENVIRONMENT"] = "test"
 os.environ["SMARTBUY_STARTUP_CONNECT_EXTERNAL"] = "False"
 os.environ["SMARTBUY_DATABASE_URL"] = "sqlite+aiosqlite:///test_temp.db"
 os.environ["SMARTBUY_REDIS_URL"] = "redis://127.0.0.1:6379/0"
@@ -74,9 +75,24 @@ def app() -> FastAPI:
     application = create_application(settings)
     
     # Mock JWT authentication globally for integration tests
-    from backend.app.api.dependencies import get_current_user_id
+    from backend.app.api.dependencies import get_current_user_id, get_current_user
+    from backend.app.modules.auth.domain.entities import User
+    from backend.app.modules.auth.domain.enums import UserRole
+    from datetime import datetime, UTC
     from uuid import UUID
+
+    now = datetime.now(UTC)
+    mock_test_user = User(
+        id=UUID("00000000-0000-0000-0000-000000000001"),
+        email="test@smartbuy.local",
+        username="testuser",
+        role=UserRole.ADMIN,
+        is_active=True,
+        created_at=now,
+        updated_at=now,
+    )
     application.dependency_overrides[get_current_user_id] = lambda: UUID("00000000-0000-0000-0000-000000000001")
+    application.dependency_overrides[get_current_user] = lambda: mock_test_user
     
     # Create all tables in temp SQLite database
     async def create_tables():

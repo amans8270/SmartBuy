@@ -3,6 +3,7 @@ import type {
   ActivePosition,
   ApprovalSession,
   DailyRiskStatus,
+  EngineStatus,
   MarketRegime,
   NotificationItem,
   TradeOpportunity,
@@ -145,3 +146,38 @@ export async function updateSettings(category: string, values: Record<string, un
 export async function getSystemHealth() {
   return apiRequest<Record<string, unknown>>("/health");
 }
+
+export async function getBrokerLoginUrl() {
+  return apiRequest<{ url: string; state?: string }>("/broker/login");
+}
+
+export async function getBrokerProfile() {
+  return apiRequest<Record<string, unknown>>("/broker/profile");
+}
+
+export async function getBrokerHealth() {
+  return apiRequest<Record<string, unknown>>("/broker/health");
+}
+
+export async function logoutBroker() {
+  return apiRequest<{ status: string; message: string }>("/broker/logout", {
+    method: "POST",
+  });
+}
+
+export async function getEngineStatus() {
+  return apiRequest<EngineStatus>("/system/engine/status");
+}
+
+export async function startEngine() {
+  return apiRequest<EngineStatus>("/system/engine/start", {
+    method: "POST",
+  });
+}
+
+export async function stopEngine() {
+  return apiRequest<EngineStatus>("/system/engine/stop", {
+    method: "POST",
+  });
+}
+

@@ -12,7 +12,7 @@ from backend.app.api.v1 import api_router, auth_api_router
 from backend.app.api.v1.websocket import ws_router
 from backend.app.core.config.environment import Environment
 from backend.app.core.config.settings import Settings, get_settings
-from backend.app.core.dependency_injection.container import Container
+from backend.app.core.dependency_injection.container import Container  # noqa: TC001
 from backend.app.core.exceptions.handlers import register_exception_handlers
 from backend.app.core.logging.config import configure_logging
 from backend.app.core.middleware.metrics import MetricsMiddleware
@@ -89,8 +89,28 @@ def create_application(settings: Settings | None = None) -> FastAPI:
 
     @application.get("/readyz", include_in_schema=False)
     async def readyz() -> JSONResponse:
-        """Readiness probe — reports process is up (deep checks remain on /api/v1/health)."""
-        return JSONResponse({"status": "ready", "environment": resolved_settings.environment.value})
+        """Readiness probe — degraded if DB cannot be reached."""
+        container: Container | None = getattr(application.state, "container", None)
+        if container is None:
+            return JSONResponse({"status": "starting"}, status_code=503)
+        db_ok = True
+        db_error = None
+        try:
+            health = await container.database_manager.health()
+            db_ok = health.status.value == "healthy" if hasattr(health.status, "value") else str(health.status) == "healthy"
+            if not db_ok and health.details:
+                db_error = health.details.get("error") or health.details.get("hint")
+        except Exception as exc:
+            db_ok = False
+            db_error = str(exc)
+        payload = {
+            "status": "ready" if db_ok else "degraded",
+            "environment": resolved_settings.environment.value,
+            "database": "up" if db_ok else "down",
+        }
+        if db_error:
+            payload["database_error"] = db_error
+        return JSONResponse(payload, status_code=200 if db_ok else 503)
 
     if resolved_settings.metrics_enabled:
 

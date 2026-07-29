@@ -42,3 +42,14 @@ class OpportunityValidator:
             if not (time(9, 0) <= t <= time(15, 45)):
                 raise ValidationException(f"Opportunity created outside trading window hours: {t}")
 
+        # 6. Bid-Ask spread liquidity check (max 1.5% of LTP)
+        bid = candidate.get("bid", 0.0) or 0.0
+        ask = candidate.get("ask", 0.0) or 0.0
+        if bid > 0 and ask > 0 and ask >= bid:
+            spread_pct = (ask - bid) / ask
+            if spread_pct > 0.015:
+                raise ValidationException(
+                    f"Option bid-ask spread ({spread_pct * 100:.2f}%) exceeds max 1.5% liquidity threshold"
+                )
+
+
