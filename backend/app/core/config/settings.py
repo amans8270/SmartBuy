@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
+    admin_email: str = "admin@smartbuy.ai"
+    admin_password: str = "Admin@SmartBuy2026!"
+    admin_username: str = "admin"
 
     @property
     def cors_origin_list(self) -> list[str]:

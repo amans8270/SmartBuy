@@ -276,8 +276,41 @@ class TestLoginFlow:
     async def test_login_inactive_user(self, auth_service, user_repo, sample_user_record):
         sample_user_record.is_active = False
         user_repo.get_by_username.return_value = sample_user_record
+        user_repo.get_by_email.return_value = None
         with pytest.raises(AuthenticationError, match="deactivated"):
             await auth_service.login("trader1", "Str0ng!Pass")
+
+
+class TestAdminLoginFlow:
+    @pytest.mark.asyncio()
+    async def test_admin_login_auto_provisions_and_returns_admin_jwt(self, user_repo, token_service):
+        from backend.app.core.config.settings import Settings
+        from backend.app.modules.auth.services.auth_service import AuthService
+        from backend.app.modules.auth.domain.enums import UserRole
+
+        settings = Settings(
+            admin_email="admin@smartbuy.ai",
+            admin_password="AdminSecretPassword123!",
+            admin_username="admin",
+        )
+        svc = AuthService(user_repository=user_repo, token_service=token_service, settings=settings)
+
+        user_repo.get_by_email.return_value = None
+        user_repo.get_by_username.return_value = None
+
+        async def _create(record):
+            return record
+        user_repo.create.side_effect = _create
+
+        # Login with admin email
+        result = await svc.login("admin@smartbuy.ai", "AdminSecretPassword123!")
+        assert result.user.role == UserRole.ADMIN
+        assert result.user.email == "admin@smartbuy.ai"
+        assert result.tokens.access_token
+
+        # Decode token and verify admin role in claims
+        claims = token_service.decode_token(result.tokens.access_token)
+        assert claims.role == "admin"
 
 
 # ---------------------------------------------------------------------------

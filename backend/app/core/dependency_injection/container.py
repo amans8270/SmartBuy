@@ -974,6 +974,7 @@ class Container:
         self.auth_service = AuthService(
             user_repository=self.user_repository,
             token_service=self.token_service,
+            settings=self.settings,
         )
 
     @property

@@ -40,6 +40,9 @@ def _user_from_record(record: UserRecord) -> User:
     )
 
 
+from backend.app.core.config.settings import Settings
+
+
 class AuthService:
     """High-level authentication workflows."""
 
@@ -47,9 +50,11 @@ class AuthService:
         self,
         user_repository: UserRepository,
         token_service: TokenService,
+        settings: Settings | None = None,
     ) -> None:
         self._user_repo = user_repository
         self._token_service = token_service
+        self._settings = settings
 
     async def register(self, request: RegisterRequest) -> LoginResponse:
         """Create a new user account and return tokens.
@@ -81,9 +86,53 @@ class AuthService:
     async def login(self, username: str, password: str) -> LoginResponse:
         """Authenticate a user and return tokens.
 
+        Supports hardcoded/configurable Admin credentials (always verifies).
         Raises ``AuthenticationError`` on bad credentials or inactive account.
         """
-        record = await self._user_repo.get_by_username(username)
+        identity = username.strip()
+        identity_lower = identity.lower()
+
+        # Check hardcoded/configured Admin credentials
+        is_admin_auth = False
+        if self._settings is not None and self._settings.admin_password:
+            admin_email = self._settings.admin_email.lower().strip()
+            admin_user = self._settings.admin_username.lower().strip()
+            if (identity_lower == admin_email or identity_lower == admin_user) and password == self._settings.admin_password:
+                is_admin_auth = True
+
+        if is_admin_auth:
+            # Ensure admin record exists in DB
+            record = await self._user_repo.get_by_email(self._settings.admin_email)
+            if record is None:
+                record = await self._user_repo.get_by_username(self._settings.admin_username)
+
+            if record is None:
+                now = datetime.now(UTC)
+                record = UserRecord(
+                    id=uuid4(),
+                    username=self._settings.admin_username,
+                    email=self._settings.admin_email.lower().strip(),
+                    hashed_password=hash_password(password),
+                    role=UserRole.ADMIN.value,
+                    is_active=True,
+                    created_at=now,
+                    updated_at=now,
+                )
+                record = await self._user_repo.create(record)
+                logger.info("admin_user_auto_provisioned", user_id=str(record.id), email=record.email)
+            else:
+                await self._user_repo.update_last_login(record.id)
+
+            user = _user_from_record(record)
+            tokens = self._token_service.create_token_pair(str(user.id), user.role.value)
+            logger.info("admin_user_logged_in", user_id=str(user.id), username=user.username)
+            return LoginResponse(user=user, tokens=tokens)
+
+        # Standard DB user lookup
+        record = await self._user_repo.get_by_username(identity)
+        if record is None:
+            record = await self._user_repo.get_by_email(identity_lower)
+
         if record is None or not verify_password(password, record.hashed_password):
             raise AuthenticationError("Invalid username or password")
         if not record.is_active:

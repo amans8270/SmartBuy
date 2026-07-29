@@ -15,15 +15,24 @@ export function storeRefreshToken(token: string | null) {
 }
 
 export async function login(username: string, password: string): Promise<AuthResult> {
-  const data = await apiRequest<AuthResult>("/auth/login", {
+  const raw = await apiRequest<any>("/auth/login", {
     method: "POST",
     form: true,
     body: { username, password, grant_type: "password" },
     token: null,
   });
-  setAccessToken(data.access_token);
-  storeRefreshToken(data.refresh_token);
-  return data;
+
+  const tokens: TokenPair = raw?.tokens ?? raw;
+  const access_token = tokens?.access_token;
+  const refresh_token = tokens?.refresh_token;
+
+  setAccessToken(access_token);
+  storeRefreshToken(refresh_token);
+  return {
+    access_token,
+    refresh_token,
+    user: raw?.user,
+  };
 }
 
 export async function register(payload: {
@@ -32,30 +41,46 @@ export async function register(payload: {
   username?: string;
   full_name?: string;
 }): Promise<AuthResult> {
-  const data = await apiRequest<AuthResult>("/auth/register", {
+  const raw = await apiRequest<any>("/auth/register", {
     method: "POST",
     body: payload,
     token: null,
   });
-  if (data.access_token) {
-    setAccessToken(data.access_token);
-    storeRefreshToken(data.refresh_token);
+
+  const tokens: TokenPair = raw?.tokens ?? raw;
+  const access_token = tokens?.access_token;
+  const refresh_token = tokens?.refresh_token;
+
+  if (access_token) {
+    setAccessToken(access_token);
+    storeRefreshToken(refresh_token);
   }
-  return data;
+  return {
+    access_token,
+    refresh_token,
+    user: raw?.user,
+  };
 }
 
 export async function refreshTokens(): Promise<TokenPair | null> {
   const refresh = getStoredRefreshToken();
   if (!refresh) return null;
   try {
-    const data = await apiRequest<TokenPair>("/auth/refresh", {
+    const raw = await apiRequest<any>("/auth/refresh", {
       method: "POST",
       body: { refresh_token: refresh },
       token: null,
     });
-    setAccessToken(data.access_token);
-    storeRefreshToken(data.refresh_token);
-    return data;
+    const tokens: TokenPair = raw?.tokens ?? raw;
+    const access_token = tokens?.access_token;
+    const refresh_token = tokens?.refresh_token;
+
+    if (access_token) {
+      setAccessToken(access_token);
+      storeRefreshToken(refresh_token);
+      return { access_token, refresh_token };
+    }
+    return null;
   } catch {
     setAccessToken(null);
     storeRefreshToken(null);
