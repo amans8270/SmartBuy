@@ -1,18 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --background: #05070d;
-  --foreground: #e8eef7;
-  --muted: #8b9bb4;
-  --panel: #0b1220;
-  --panel-2: #0a101c;
-  --border: rgba(103, 232, 249, 0.14);
-  --accent: #22d3ee;
-  --profit: #4ade80;
-  --loss: #fb7185;
-  --warn: #fbbf24;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --background: #0b0e14;
+  --foreground: #f3f4f6;
+  --muted: #9ca3af;
+  --panel: #111827;
+  --panel-glass: rgba(17, 24, 39, 0.65);
+  --border-warm: rgba(245, 158, 11, 0.14);
+  --accent-gold: #f59e0b;
+  --accent-amber: #eab308;
+  --accent-champagne: #fde68a;
+  --profit-emerald: #10b981;
+  --loss-rose: #f43f5e;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
 }
 
 @theme inline {
@@ -20,10 +21,10 @@
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-panel: var(--panel);
-  --color-accent: var(--accent);
-  --color-profit: var(--profit);
-  --color-loss: var(--loss);
-  --color-warn: var(--warn);
+  --color-accent-gold: var(--accent-gold);
+  --color-accent-amber: var(--accent-amber);
+  --color-profit: var(--profit-emerald);
+  --color-loss: var(--loss-rose);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -35,219 +36,158 @@
 html,
 body {
   height: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 ::selection {
-  background: rgba(34, 211, 238, 0.35);
-  color: white;
+  background: rgba(245, 158, 11, 0.3);
+  color: #ffffff;
 }
 
-/* Scrollbars */
+/* Custom Scrollbars */
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 *::-webkit-scrollbar-thumb {
-  background: rgba(34, 211, 238, 0.25);
+  background: rgba(245, 158, 11, 0.25);
   border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.45);
 }
 *::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* Jarvis / HUD cinematic layers */
-.jarvis-grid {
-  background-image:
-    linear-gradient(rgba(34, 211, 238, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.07) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse at center, black 20%, transparent 75%);
+/* Warm Glassmorphism Utilities */
+.glass-header {
+  background: rgba(11, 14, 20, 0.75);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.12);
 }
 
-.jarvis-scanlines {
-  background-image: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 2px,
-    rgba(255, 255, 255, 0.035) 3px
-  );
+.glass-panel {
+  background: rgba(17, 24, 39, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(245, 158, 11, 0.12);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
 }
 
-.jarvis-vignette {
-  background: radial-gradient(
-    ellipse at center,
-    transparent 40%,
-    rgba(0, 0, 0, 0.55) 100%
-  );
+.glass-card-warm {
+  background: linear-gradient(135deg, rgba(26, 34, 52, 0.7) 0%, rgba(17, 24, 39, 0.6) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(245, 158, 11, 0.14);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-@keyframes jarvis-orb-pulse {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(0.92);
-  }
-  50% {
-    opacity: 0.95;
-    transform: scale(1.08);
-  }
+.glass-card-warm:hover {
+  border-color: rgba(245, 158, 11, 0.35);
+  box-shadow: 0 12px 30px rgba(245, 158, 11, 0.1), 0 0 20px rgba(245, 158, 11, 0.05);
+  transform: translateY(-2px);
 }
 
-@keyframes jarvis-ring-spin {
-  to {
-    transform: rotate(360deg);
-  }
+.glass-card-emerald {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(17, 24, 39, 0.65) 100%);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(16, 185, 129, 0.2);
 }
 
-@keyframes jarvis-core-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.9;
-    transform: scale(1.06);
-  }
+.glass-card-rose {
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.08) 0%, rgba(17, 24, 39, 0.65) 100%);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(244, 63, 94, 0.2);
 }
 
-@keyframes jarvis-link-blink {
-  0%,
-  100% {
-    opacity: 0.15;
-    box-shadow: 0 0 4px rgba(34, 211, 238, 0.2);
-  }
-  40% {
-    opacity: 1;
-    box-shadow:
-      0 0 12px rgba(34, 211, 238, 0.95),
-      0 0 28px rgba(34, 211, 238, 0.55);
-  }
-  55% {
-    opacity: 0.35;
-  }
-  70% {
-    opacity: 0.95;
-    box-shadow:
-      0 0 10px rgba(103, 232, 249, 0.9),
-      0 0 22px rgba(34, 211, 238, 0.45);
-  }
-}
-
-@keyframes jarvis-dash-orbit {
-  to {
-    stroke-dashoffset: -220;
-  }
-}
-
-@keyframes jarvis-ring-breathe {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.95;
-    transform: scale(1.03);
-  }
-}
-
-@keyframes jarvis-sweep {
+/* Text Shimmer Effect */
+@keyframes text-shimmer {
   0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.shiny-gold-text {
+  background: linear-gradient(
+    90deg,
+    #fef3c7 0%,
+    #f59e0b 25%,
+    #fde68a 50%,
+    #d97706 75%,
+    #fef3c7 100%
+  );
+  background-size: 200% auto;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: text-shimmer 4s ease infinite;
+}
+
+/* Subtle Pulsing & Glow Keyframes */
+@keyframes gold-pulse {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.05);
+  }
+}
+
+.animate-gold-pulse {
+  animation: gold-pulse 4s ease-in-out infinite;
+}
+
+@keyframes spin-slow {
+  from {
     transform: rotate(0deg);
-    opacity: 0.15;
   }
-  50% {
-    opacity: 0.85;
-  }
-  100% {
+  to {
     transform: rotate(360deg);
-    opacity: 0.15;
   }
 }
 
-@keyframes jarvis-node-travel {
-  0% {
-    offset-distance: 0%;
-    opacity: 0.2;
+.animate-spin-slow {
+  animation: spin-slow 24s linear infinite;
+}
+
+@keyframes spin-reverse {
+  from {
+    transform: rotate(360deg);
   }
-  15% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.85;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    offset-distance: 100%;
-    opacity: 0.2;
+  to {
+    transform: rotate(0deg);
   }
 }
 
-.jarvis-orb-pulse {
-  animation: jarvis-orb-pulse 2.8s ease-in-out infinite;
+.animate-spin-reverse {
+  animation: spin-reverse 36s linear infinite;
 }
 
-.jarvis-ring-spin {
-  animation: jarvis-ring-spin 10s linear infinite;
+/* Background Subtle Warm Grids */
+.warm-grid-pattern {
+  background-image:
+    linear-gradient(rgba(245, 158, 11, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(245, 158, 11, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 80%);
 }
 
-.jarvis-ring-spin-rev {
-  animation: jarvis-ring-spin 16s linear infinite reverse;
-}
-
-.jarvis-core-pulse {
-  animation: jarvis-core-pulse 1.8s ease-in-out infinite;
-}
-
-.jarvis-link-blink {
-  animation: jarvis-link-blink 1.4s ease-in-out infinite;
-}
-
-.jarvis-ring-breathe {
-  animation: jarvis-ring-breathe 2.2s ease-in-out infinite;
-}
-
-.jarvis-dash-orbit {
-  animation: jarvis-dash-orbit 2.8s linear infinite;
-}
-
-.jarvis-sweep {
-  animation: jarvis-sweep 4s linear infinite;
-}
-
-.jarvis-node-travel {
-  animation: jarvis-node-travel 3.6s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-
-  .jarvis-orb-pulse,
-  .jarvis-ring-spin,
-  .jarvis-ring-spin-rev,
-  .jarvis-core-pulse,
-  .jarvis-link-blink,
-  .jarvis-ring-breathe,
-  .jarvis-dash-orbit,
-  .jarvis-sweep,
-  .jarvis-node-travel {
-    animation: none !important;
-  }
-}
