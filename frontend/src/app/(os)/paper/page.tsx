@@ -87,17 +87,10 @@ export default function PaperPage() {
       subtitle="Default safe testbed — practice AI strategy recommendations with zero financial risk."
       actions={
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-400">
+          <Badge tone="paper">
             PAPER SAFE-MODE
           </Badge>
-          <Badge
-            variant="outline"
-            className={
-              isMarketOpen
-                ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-400"
-                : "border-amber-500/50 bg-amber-500/10 text-amber-400"
-            }
-          >
+          <Badge tone={isMarketOpen ? "paper" : "warn"}>
             {isMarketOpen ? "LIVE MARKET OPEN" : "MARKET CLOSED (09:15-15:30 IST)"}
           </Badge>
           <Button
