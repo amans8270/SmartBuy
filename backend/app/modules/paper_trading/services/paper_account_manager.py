@@ -31,6 +31,15 @@ class PaperAccountManager:
         logger.info("paper_account_reset", initial_balance=initial_balance)
         return account
 
+    async def update_capital(self, new_balance: float) -> PaperAccount:
+        """Modify user paper account capital without deleting trade history logs."""
+        account = await self._repository.get_account()
+        account.balance = new_balance
+        account.available_margin = max(0.0, new_balance - account.used_margin)
+        await self._repository.save_account(account)
+        logger.info("paper_account_capital_updated", new_balance=new_balance)
+        return account
+
     async def settle_position(self, pnl: float, brokerage: float) -> PaperAccount:
         """Settle a closed position: add P&L, deduct brokerage."""
         account = await self._repository.get_account()

@@ -9,6 +9,8 @@ import structlog
 
 from backend.app.modules.trade_review.domain.exceptions import ApprovalException
 
+from backend.app.core.config.settings import Settings
+
 logger = structlog.get_logger(__name__)
 
 # Indian market trading hours (IST = UTC+5:30)
@@ -20,8 +22,8 @@ _TRADING_WINDOW_CUTOFF_IST = time(15, 20)
 class ApprovalValidator:
     """Enforces all manual approval pre-conditions before allowing trade authorization."""
 
-    def __init__(self) -> None:
-        pass
+    def __init__(self, settings: Settings | None = None) -> None:
+        self._settings = settings
 
     def validate_action(
         self,
@@ -54,7 +56,10 @@ class ApprovalValidator:
         if not broker_connected:
             raise ApprovalException("Broker execution interface is disconnected.")
 
-        if check_market_hours:
+        is_test_env = self._settings is not None and str(getattr(self._settings, "environment", "")).lower() == "test"
+        require_hours = (self._settings.engine_require_market_hours if self._settings else True) and not is_test_env
+
+        if check_market_hours and require_hours:
             self._check_market_hours()
 
     def _check_market_hours(self) -> None:

@@ -128,8 +128,46 @@ export async function getMarketSnapshot(symbol: string) {
   return apiRequest<Record<string, unknown>>(`/market-data/snapshot?symbol=${encodeURIComponent(symbol)}`);
 }
 
+export interface PaperAccount {
+  balance: number;
+  used_margin: number;
+  available_margin: number;
+  total_pnl: number;
+}
+
+export interface PaperTradeFill {
+  trade_id: string;
+  order_id: string;
+  symbol: string;
+  direction: string;
+  quantity: number;
+  requested_price: number;
+  simulated_fill_price: number;
+  slippage: number;
+  brokerage_charged: number;
+  created_at: string | null;
+}
+
 export async function getPaperAccount() {
-  return apiRequest<Record<string, unknown>>("/paper-trading/account");
+  return apiRequest<PaperAccount>("/paper-trading/account");
+}
+
+export async function updatePaperCapital(newBalance: number) {
+  return apiRequest<PaperAccount>("/paper-trading/capital", {
+    method: "POST",
+    body: { new_balance: newBalance },
+  });
+}
+
+export async function resetPaperAccount(initialBalance: number = 100000) {
+  return apiRequest<PaperAccount>("/paper-trading/reset", {
+    method: "POST",
+    body: { initial_balance: initialBalance },
+  });
+}
+
+export async function getPaperHistory() {
+  return apiRequest<PaperTradeFill[]>("/paper-trading/history");
 }
 
 export async function getSettings() {

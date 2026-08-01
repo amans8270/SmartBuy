@@ -625,6 +625,7 @@ class Container:
             paper_repository=self.paper_repository,
             paper_account_manager=self.paper_account_manager,
             position_repository=self.position_repository,
+            settings=self.settings,
         )
 
         mode = str(self.settings.broker_mode).upper()
@@ -920,7 +921,7 @@ class Container:
         self.trade_review_publisher = WorkspacePublisher(self.event_publisher)
         self.trade_review_audit_service = AuditService(self.trade_review_repository)
         self.trade_review_lock_manager = ReviewLockManager(self.trade_review_cache)
-        self.trade_review_validator = ReviewApprovalValidator()
+        self.trade_review_validator = ReviewApprovalValidator(settings=self.settings)
         self.trade_review_rec_renderer = RecommendationRenderer()
         self.trade_review_evidence_renderer = EvidenceRenderer()
         self.trade_review_workspace_builder = WorkspaceBuilder(

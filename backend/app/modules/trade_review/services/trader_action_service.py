@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import structlog
 
@@ -460,15 +460,17 @@ class TraderActionService:
 
         try:
             resp = await self._paper_broker.place_order(order)
+            status_val = resp.status.value if hasattr(resp.status, "value") else str(resp.status)
+            if status_val == "REJECTED":
+                raise ApprovalException(resp.message or "Paper trade placement rejected by broker.")
+
             # Fetch simulated filled price (slippage applied)
             filled_price = order.price
-            if resp.status == "FILLED" or resp.status.value == "FILLED":
-                # Extract actual fill details from Paper broker repository or use fallback
-                filled_price = order.price
 
             # Emit ExecutionCompleted event (which is consumed by PositionManager to open paper trade position)
             exec_event = ExecutionCompleted(
                 correlation_id=session.correlation_id,
+                order_id=uuid4(),
                 symbol=symbol,
                 direction="BUY" if direction_val == OrderSide.BUY else "SELL",
                 filled_quantity=qty,
@@ -477,8 +479,11 @@ class TraderActionService:
             )
             await self._event_publisher.publish(exec_event)
             logger.info("paper_trade_execution_completed_published", correlation_id=str(session.correlation_id))
+        except ApprovalException:
+            raise
         except Exception as exc:
             logger.error("paper_trade_broker_placement_failed", error=str(exc))
+            raise ApprovalException(f"Paper trade failed: {exc}")
 
         # Transition PAPER -> ARCHIVED
         archived = paper_session.transition_to(ReviewStatus.ARCHIVED)

@@ -63,7 +63,7 @@ class TestPaperTrading:
             price=100.0,
         )
 
-        resp = await broker.place_order(order)
+        resp = await broker.place_order(order, check_market_hours=False)
         assert resp.status == OrderStatus.REJECTED
         assert "Insufficient" in resp.message
 
@@ -84,7 +84,7 @@ class TestPaperTrading:
             price=100.0,
         )
 
-        resp = await broker.place_order(order)
+        resp = await broker.place_order(order, check_market_hours=False)
         assert resp.status == OrderStatus.FILLED
 
         repo.save_fill.assert_called_once()
@@ -102,3 +102,14 @@ class TestPaperTrading:
         account = await manager.reset_account(initial_balance=100000.0)
         assert account.balance == 100000.0
         repo.clear_all_data.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_paper_account_update_capital(self) -> None:
+        broker, manager, repo, redis_client = self._make_mocks(balance=50000.0)
+        
+        # Update capital without wiping trade data
+        account = await manager.update_capital(new_balance=250000.0)
+        assert account.balance == 250000.0
+        assert account.available_margin == 250000.0
+        repo.clear_all_data.assert_not_called()
+

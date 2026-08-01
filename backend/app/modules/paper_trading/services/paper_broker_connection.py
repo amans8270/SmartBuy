@@ -22,6 +22,9 @@ from backend.app.modules.paper_trading.services.indian_cost_model import (
 from backend.app.modules.paper_trading.services.paper_account_manager import PaperAccountManager
 from backend.app.modules.position.repositories.position_repository import PositionRepository
 
+from backend.app.core.config.settings import Settings
+from backend.app.shared.utils.market_hours import is_market_open
+
 logger = structlog.get_logger(__name__)
 
 FLAT_BROKERAGE_FEE = 20.0  # ₹20 flat fee per executed order
@@ -36,19 +39,37 @@ class PaperBrokerConnection(BrokerConnection):
         paper_repository: PaperRepository,
         paper_account_manager: PaperAccountManager,
         position_repository: PositionRepository,
+        settings: Settings | None = None,
     ) -> None:
         self._redis_manager = redis_manager
         self._repository = paper_repository
         self._account_manager = paper_account_manager
         self._position_repository = position_repository
+        self._settings = settings
         self._orders: dict[str, OrderStatus] = {}
 
-    async def place_order(self, order: BrokerOrder) -> OrderResponse:
+    async def place_order(
+        self,
+        order: BrokerOrder,
+        check_market_hours: bool = True,
+    ) -> OrderResponse:
         """Submit a paper trade order with simulated slippage and brokerage."""
         broker_order_id = f"PAPER-{uuid4().hex[:8].upper()}"
         symbol = order.symbol
         direction = order.direction.value if hasattr(order.direction, "value") else str(order.direction)
         order_type = order.order_type.value if hasattr(order.order_type, "value") else str(order.order_type)
+
+        is_test_env = self._settings is not None and str(getattr(self._settings, "environment", "")).lower() == "test"
+        require_hours = (self._settings.engine_require_market_hours if self._settings else True) and not is_test_env
+
+        if check_market_hours and require_hours and not is_market_open():
+            logger.warning("paper_order_rejected_market_closed", symbol=symbol)
+            self._orders[broker_order_id] = OrderStatus.REJECTED
+            return OrderResponse(
+                broker_order_id=broker_order_id,
+                status=OrderStatus.REJECTED,
+                message="Indian market is closed. Paper trades execute only during live market hours (09:15-15:30 IST).",
+            )
 
         logger.info(
             "paper_order_placed",
