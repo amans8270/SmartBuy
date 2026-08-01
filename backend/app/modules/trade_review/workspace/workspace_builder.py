@@ -82,8 +82,8 @@ class WorkspaceBuilder:
         # Section 4: Evidence Graph
         sec4 = self._evidence_renderer.render(research_report, debate_report)
 
-        # Section 5: Bull Case
-        bull_points = ["Volume confirms breakout above weekly range", "Aggressive smart money block accumulation detected", "Support holding above yesterday's VWAP bounce"]
+        # Section 5: Bull Case — debate evidence only, never invented narrative
+        bull_points = ["No bull case recorded for this trade."]
         if debate_report and debate_report.get("bull_arguments"):
             bull_points = debate_report["bull_arguments"][:3]
         sec5 = CaseSection(
@@ -92,7 +92,7 @@ class WorkspaceBuilder:
         )
 
         # Section 6: Bear Case
-        bear_points = ["Resistance near 58500 round level", "Implied Volatility (IV) skew is slightly elevated", "Pre-market index gap is unfilled"]
+        bear_points = ["No bear case recorded for this trade."]
         if debate_report and debate_report.get("bear_arguments"):
             bear_points = debate_report["bear_arguments"][:3]
         sec6 = CaseSection(
@@ -100,36 +100,36 @@ class WorkspaceBuilder:
             points=bear_points,
         )
 
-        # Section 7: Risk Case
-        max_risk = float(risk_assessment.get("max_loss_amount", 500.0))
-        daily_rem = float(risk_assessment.get("daily_loss_remaining", 4500.0))
+        # Section 7: Risk Case — zeros when unknown; the approve path fails closed on qty<=0
+        max_risk = float(risk_assessment.get("max_loss_amount", 0.0) or 0.0)
+        daily_rem = float(risk_assessment.get("daily_loss_remaining", 0.0) or 0.0)
         sec7 = RiskCaseSection(
             max_risk=max_risk,
             daily_remaining_loss=daily_rem,
-            position_size=int(risk_assessment.get("calculated_quantity", 50)),
-            capital_required=float(risk_assessment.get("position_value", 25000.0)),
-            liquidity_risk="Low",
-            volatility_risk="Normal",
+            position_size=int(risk_assessment.get("calculated_quantity", 0) or 0),
+            capital_required=float(risk_assessment.get("position_value", 0.0) or 0.0),
+            liquidity_risk="Unknown",
+            volatility_risk="Unknown",
         )
 
-        # Section 8: Historical Similar Trades
+        # Section 8: Historical Similar Trades (zeros when no track record exists)
         h_stats = historical_stats or {}
         sec8 = HistoricalSimilarTradesSection(
-            similar_trades=int(h_stats.get("similar_trades", 487)),
-            win_rate=float(h_stats.get("win_rate", 82.0)),
-            average_rr=float(h_stats.get("average_rr", 2.4)),
-            average_holding=str(h_stats.get("average_holding", "16 Minutes")),
-            largest_drawdown=float(h_stats.get("largest_drawdown", 9.0)),
-            best_profit=str(h_stats.get("best_profit", "4.8R")),
+            similar_trades=int(h_stats.get("similar_trades", 0)),
+            win_rate=float(h_stats.get("win_rate", 0.0)),
+            average_rr=float(h_stats.get("average_rr", 0.0)),
+            average_holding=str(h_stats.get("average_holding", "N/A")),
+            largest_drawdown=float(h_stats.get("largest_drawdown", 0.0)),
+            best_profit=str(h_stats.get("best_profit", "N/A")),
         )
 
-        # Section 9: Trader Notes (Mentor AI context)
+        # Section 9: Trader Notes (Mentor AI context — honest when absent)
         notes = mentor_context or {}
         sec9 = TraderNotesSection(
-            todays_bias=str(notes.get("bias", "Bullish")),
-            important_level=float(notes.get("important_level", 24980.0)),
-            avoid=str(notes.get("avoid", "Counter-trend Entries")),
-            special_notes=str(notes.get("special_notes", "Wait for confirmation above VWAP.")),
+            todays_bias=str(notes.get("bias", "Not available")),
+            important_level=float(notes.get("important_level", 0.0)),
+            avoid=str(notes.get("avoid", "—")),
+            special_notes=str(notes.get("special_notes", "No mentor notes available.")),
         )
 
         # Section 10: Trade Timeline

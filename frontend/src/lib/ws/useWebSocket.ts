@@ -29,7 +29,10 @@ export function useWebSocket<T = unknown>(path: string, options: Options<T> = {}
   const [lastMessage, setLastMessage] = useState<T | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const onMessageRef = useRef(onMessage);
-  onMessageRef.current = onMessage;
+
+  useEffect(() => {
+    onMessageRef.current = onMessage;
+  }, [onMessage]);
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;

@@ -12,6 +12,9 @@ from backend.app.modules.approval.schemas.schemas import ApprovalEventDTO, Count
 logger = structlog.get_logger(__name__)
 
 
+from starlette.websockets import WebSocketState
+
+
 class ApprovalWSManager:
     """Manages active WebSocket connections for live approval status and countdown ticks."""
 
@@ -20,8 +23,10 @@ class ApprovalWSManager:
 
     async def connect(self, websocket: WebSocket) -> None:
         """Accept a new connection."""
-        await websocket.accept()
-        self._connections.append(websocket)
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        if websocket not in self._connections:
+            self._connections.append(websocket)
         logger.info("approval_ws_connected", client_count=len(self._connections))
 
     def disconnect(self, websocket: WebSocket) -> None:

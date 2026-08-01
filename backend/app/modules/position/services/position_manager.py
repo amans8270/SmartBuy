@@ -618,9 +618,12 @@ class PositionManager(EventSubscriber):
                 logger.error("closing_position_failed", error=str(exc))
 
     async def _update_daily_pnl(self, pnl: float) -> None:
-        """Accumulate realized PnL into Redis for RiskDepartment daily loss gate."""
+        """Accumulate realized PnL into Redis for RiskDepartment daily loss gate.
+
+        Keyed by the IST trading day (rolls over at IST midnight, not UTC).
+        """
         try:
-            from datetime import date
+            from backend.app.shared.utils.market_hours import ist_today
 
             redis_mgr = None
             if self._cache is not None:
@@ -630,7 +633,7 @@ class PositionManager(EventSubscriber):
             if redis_mgr is None:
                 return
             client = redis_mgr.client
-            key = f"risk:daily_pnl:{date.today().isoformat()}"
+            key = f"risk:daily_pnl:{ist_today().isoformat()}"
             raw = await client.get(key)
             current = float(raw.decode() if isinstance(raw, bytes) else raw) if raw else 0.0
             await client.set(key, str(current + pnl))

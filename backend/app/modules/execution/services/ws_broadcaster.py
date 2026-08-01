@@ -12,6 +12,9 @@ from backend.app.modules.execution.schemas.schemas import ExecutionEventDTO
 logger = structlog.get_logger(__name__)
 
 
+from starlette.websockets import WebSocketState
+
+
 class ExecutionWSManager:
     """Manages active WebSocket connections for live execution engine updates."""
 
@@ -20,8 +23,10 @@ class ExecutionWSManager:
 
     async def connect(self, websocket: WebSocket) -> None:
         """Accept a new WebSocket connection."""
-        await websocket.accept()
-        self._connections.append(websocket)
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        if websocket not in self._connections:
+            self._connections.append(websocket)
         logger.info("execution_ws_connected", client_count=len(self._connections))
 
     def disconnect(self, websocket: WebSocket) -> None:

@@ -22,9 +22,11 @@ class PositionWebSocketBroadcaster:
 
     async def connect(self, websocket: WebSocket) -> None:
         """Register a new client terminal connection."""
-        await websocket.accept()
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
         async with self._lock:
-            self._active_connections.append(websocket)
+            if websocket not in self._active_connections:
+                self._active_connections.append(websocket)
         logger.debug("pme_websocket_client_connected", count=len(self._active_connections))
 
     async def disconnect(self, websocket: WebSocket) -> None:

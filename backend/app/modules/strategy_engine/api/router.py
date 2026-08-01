@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID
 from typing import List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
+from starlette.websockets import WebSocketState
 from typing_extensions import Annotated
 import structlog
 
@@ -25,14 +26,16 @@ ContainerDep = Annotated[Container, Depends(get_container)]
 # ── Connection Manager for WebSocket Broadcaster ───────────────────────────
 
 class StrategyConnectionManager:
-    """Manages active WebSocket subscriptions for strategy and ranking updates."""
+    """Manages active WebSocket connections for strategy evaluation streaming."""
 
     def __init__(self) -> None:
         self.active_connections: List[WebSocket] = []
 
     async def connect(self, websocket: WebSocket) -> None:
-        await websocket.accept()
-        self.active_connections.append(websocket)
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        if websocket not in self.active_connections:
+            self.active_connections.append(websocket)
         logger.info("strategy_ws_client_connected", count=len(self.active_connections))
 
     def disconnect(self, websocket: WebSocket) -> None:

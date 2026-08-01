@@ -1,6 +1,8 @@
 """Market data validation logic."""
 
 from datetime import UTC, datetime
+from typing import Any
+
 import structlog
 from backend.app.modules.market_data.domain.entities import Tick
 from backend.app.modules.market_data.exceptions import InvalidTickException

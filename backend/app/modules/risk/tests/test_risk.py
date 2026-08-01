@@ -1,15 +1,14 @@
 """Risk department unit tests."""
 
-import pytest
-from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
-from backend.app.modules.risk.services.position_sizer import PositionSizer
-from backend.app.modules.risk.services.daily_loss_tracker import DailyLossTracker
+import pytest
+
 from backend.app.modules.risk.domain.entities import RiskAssessment, RiskCheck
 from backend.app.modules.risk.domain.enums import RiskDecision
-
+from backend.app.modules.risk.services.daily_loss_tracker import DailyLossTracker
+from backend.app.modules.risk.services.position_sizer import PositionSizer
 
 # ---------------------------------------------------------------------------
 # Position Sizer
@@ -26,9 +25,9 @@ class TestPositionSizer:
         qty, lot, rejected, msg = self.sizer.calculate(
             balance=100_000, risk_pct=2.0, entry_price=150.0, stop_loss=130.0, symbol="NIFTY"
         )
-        # SL distance=20, max_risk=2000, raw=100, lots=2, final=100
-        assert qty == 100
-        assert lot == 50
+        # SL distance=20, max_risk=2000, raw=100 -> 1 lot of 75 (2025 NSE lot)
+        assert qty == 75
+        assert lot == 75
         assert rejected is False
 
     def test_rejects_if_less_than_one_lot(self) -> None:
@@ -40,10 +39,10 @@ class TestPositionSizer:
         assert rejected is True
 
     def test_banknifty_lot_size(self) -> None:
-        assert self.sizer.get_lot_size("BANKNIFTY24500CE") == 25
+        assert self.sizer.get_lot_size("BANKNIFTY24500CE") == 30
 
     def test_sensex_lot_size(self) -> None:
-        assert self.sizer.get_lot_size("SENSEX80000CE") == 10
+        assert self.sizer.get_lot_size("SENSEX80000CE") == 20
 
     def test_zero_sl_distance(self) -> None:
         qty, _, rejected, _ = self.sizer.calculate(
@@ -98,7 +97,7 @@ class TestRiskDepartment:
             target_1=180.0,
             quantity=1,
             probability_score=0.7,
-            confidence_score=0.8,
+            confidence_score=80.0,
             risk_reward_ratio=1.5,
             reasoning="Test",
             key_factors=["test"],
@@ -134,6 +133,7 @@ class TestRiskDepartment:
             event_publisher=MagicMock(),
         )
         department._recommendation_repository.get = AsyncMock()
+        department._recommendation_repository.save = AsyncMock()
         department._risk_repository.save = AsyncMock()
         department._event_publisher.publish = AsyncMock()
         return department
@@ -152,7 +152,7 @@ class TestRiskDepartment:
         dept._risk_repository.save.assert_called_once()
         saved = dept._risk_repository.save.call_args[0][0]
         assert saved.decision == "APPROVED"
-        assert saved.calculated_quantity == 100  # 2 lots of 50
+        assert saved.calculated_quantity == 75  # 1 lot of 75 (2025 NSE lot)
 
     @pytest.mark.asyncio
     async def test_rejected_insufficient_balance(self) -> None:

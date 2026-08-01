@@ -10,6 +10,9 @@ logger = structlog.get_logger(__name__)
 router = APIRouter(tags=["position-ws"])
 
 
+from starlette.websockets import WebSocketState
+
+
 class PositionWSManager:
     """Manages WebSocket connections for position streaming."""
 
@@ -18,8 +21,10 @@ class PositionWSManager:
 
     async def connect(self, websocket: WebSocket) -> None:
         """Accept a new position stream connection."""
-        await websocket.accept()
-        self._connections.append(websocket)
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        if websocket not in self._connections:
+            self._connections.append(websocket)
         logger.info("position_ws_connected", count=len(self._connections))
 
     def disconnect(self, websocket: WebSocket) -> None:

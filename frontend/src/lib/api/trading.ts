@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiRequest, ApiError } from "@/lib/api/client";
 import type {
   ActivePosition,
   ApprovalSession,
@@ -166,17 +166,17 @@ export async function logoutBroker() {
 }
 
 export async function getEngineStatus() {
-  return apiRequest<EngineStatus>("/system/engine/status");
+  return apiRequest<EngineStatus>("/engine/status");
 }
 
 export async function startEngine() {
-  return apiRequest<EngineStatus>("/system/engine/start", {
+  return apiRequest<EngineStatus>("/engine/start", {
     method: "POST",
   });
 }
 
 export async function stopEngine() {
-  return apiRequest<EngineStatus>("/system/engine/stop", {
+  return apiRequest<EngineStatus>("/engine/stop", {
     method: "POST",
   });
 }
@@ -198,4 +198,33 @@ export async function setDailyToken(access_token: string) {
     method: "POST",
     body: { access_token },
   });
+}
+
+// ─── Market-closed activation error contract ─────────────────────────────────
+
+export type MarketClosedInfo = {
+  message: string;
+  /** ISO timestamp (with +05:30 offset) of next market open, from the backend. */
+  next_open_ist: string | null;
+};
+
+/**
+ * Extract the backend's structured market_closed error (POST /engine/start
+ * responds 400 with detail: {code, message, next_open_ist}).
+ */
+export function getMarketClosedInfo(err: unknown): MarketClosedInfo | null {
+  if (!(err instanceof ApiError)) return null;
+  const body = err.detail;
+  if (typeof body !== "object" || !body || !("detail" in body)) return null;
+  const detail = (body as { detail: unknown }).detail;
+  if (typeof detail !== "object" || !detail || !("code" in detail)) return null;
+  const d = detail as { code: unknown; message?: unknown; next_open_ist?: unknown };
+  if (d.code !== "market_closed") return null;
+  return {
+    message:
+      typeof d.message === "string"
+        ? d.message
+        : "Indian market is closed. Trading can be started 09:15–15:30 IST, Mon–Fri.",
+    next_open_ist: typeof d.next_open_ist === "string" ? d.next_open_ist : null,
+  };
 }

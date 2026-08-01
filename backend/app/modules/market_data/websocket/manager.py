@@ -6,6 +6,8 @@ import structlog
 from backend.app.modules.market_data.domain.entities import Candle, OptionChain, Tick, MarketSnapshot
 from backend.app.modules.market_data.domain.enums import MarketStatus
 
+from starlette.websockets import WebSocketState
+
 logger = structlog.get_logger(__name__)
 
 
@@ -25,8 +27,15 @@ class WebSocketManager:
         self._status_connections: list[WebSocket] = []
 
     async def connect_ticks(self, symbol: str, websocket: WebSocket) -> None:
-        await websocket.accept()
-        self._tick_connections.setdefault(symbol.upper(), []).append(websocket)
+        # getattr keeps this safe with plain/spec'd test doubles (real
+        # starlette WebSockets always expose client_state).
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        sym = symbol.upper()
+        if sym not in self._tick_connections:
+            self._tick_connections[sym] = []
+        if websocket not in self._tick_connections[sym]:
+            self._tick_connections[sym].append(websocket)
 
     def disconnect_ticks(self, symbol: str, websocket: WebSocket) -> None:
         sym = symbol.upper()
@@ -37,9 +46,13 @@ class WebSocketManager:
                 del self._tick_connections[sym]
 
     async def connect_candles(self, symbol: str, timeframe: str, websocket: WebSocket) -> None:
-        await websocket.accept()
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
         key = (symbol.upper(), timeframe.upper())
-        self._candle_connections.setdefault(key, []).append(websocket)
+        if key not in self._candle_connections:
+            self._candle_connections[key] = []
+        if websocket not in self._candle_connections[key]:
+            self._candle_connections[key].append(websocket)
 
     def disconnect_candles(self, symbol: str, timeframe: str, websocket: WebSocket) -> None:
         key = (symbol.upper(), timeframe.upper())
@@ -50,8 +63,13 @@ class WebSocketManager:
                 del self._candle_connections[key]
 
     async def connect_options(self, symbol: str, websocket: WebSocket) -> None:
-        await websocket.accept()
-        self._option_connections.setdefault(symbol.upper(), []).append(websocket)
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        sym = symbol.upper()
+        if sym not in self._option_connections:
+            self._option_connections[sym] = []
+        if websocket not in self._option_connections[sym]:
+            self._option_connections[sym].append(websocket)
 
     def disconnect_options(self, symbol: str, websocket: WebSocket) -> None:
         sym = symbol.upper()
@@ -62,8 +80,13 @@ class WebSocketManager:
                 del self._option_connections[sym]
 
     async def connect_snapshots(self, symbol: str, websocket: WebSocket) -> None:
-        await websocket.accept()
-        self._snapshot_connections.setdefault(symbol.upper(), []).append(websocket)
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        sym = symbol.upper()
+        if sym not in self._snapshot_connections:
+            self._snapshot_connections[sym] = []
+        if websocket not in self._snapshot_connections[sym]:
+            self._snapshot_connections[sym].append(websocket)
 
     def disconnect_snapshots(self, symbol: str, websocket: WebSocket) -> None:
         sym = symbol.upper()
@@ -74,8 +97,10 @@ class WebSocketManager:
                 del self._snapshot_connections[sym]
 
     async def connect_status(self, websocket: WebSocket) -> None:
-        await websocket.accept()
-        self._status_connections.append(websocket)
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        if websocket not in self._status_connections:
+            self._status_connections.append(websocket)
 
     def disconnect_status(self, websocket: WebSocket) -> None:
         if websocket in self._status_connections:

@@ -1,11 +1,21 @@
-"""System Engine Control Service managing active status, Indian market hours, and single active trade focus."""
+"""System Engine Control Service.
 
-from datetime import UTC, datetime, timedelta
-from typing import Optional
+Manages active status, Indian market hours, and the single-active-trade focus lock.
+"""
+
+from datetime import UTC, datetime
+
 import structlog
 
 from backend.app.core.redis.manager import RedisManager
 from backend.app.shared.schemas.status import EngineStatusRead
+from backend.app.shared.utils.market_hours import (
+    MARKET_HOURS_LABEL,
+    is_market_open,
+    is_new_entry_window,
+    next_market_open_ist,
+    now_ist,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -13,36 +23,49 @@ REDIS_ENGINE_KEY = "smartbuy:engine:state"
 REDIS_ACTIVE_TRADE_KEY = "smartbuy:active_trade:lock"
 
 
-class EngineControlService:
-    """Manages system-wide trading engine status, market hours enforcer, and single active trade lock."""
+class MarketClosedError(Exception):
+    """Raised when engine start is rejected because the Indian market is closed."""
 
-    def __init__(self, redis_manager: Optional[RedisManager] = None) -> None:
+    def __init__(self, next_open_ist: str) -> None:
+        self.next_open_ist = next_open_ist
+        super().__init__(
+            f"Indian market is closed. Trading can be started {MARKET_HOURS_LABEL}."
+        )
+
+
+class EngineControlService:
+    """System-wide trading engine status, market-hours enforcer, single active trade lock."""
+
+    def __init__(
+        self,
+        redis_manager: RedisManager | None = None,
+        require_market_hours: bool = True,
+    ) -> None:
         self._redis_manager = redis_manager
+        self._require_market_hours = require_market_hours
         self._is_started: bool = False
         self._engine_state: str = "STOPPED"
-        self._started_at: Optional[str] = None
-        self._started_by: Optional[str] = None
+        self._started_at: str | None = None
+        self._started_by: str | None = None
 
         # Active trade memory state
-        self._active_symbol: Optional[str] = None
-        self._active_correlation_id: Optional[str] = None
+        self._active_symbol: str | None = None
+        self._active_correlation_id: str | None = None
+
+    @staticmethod
+    def _ist_now() -> datetime:
+        """Current IST wall-clock time (delegates to the shared market-hours clock)."""
+        return now_ist()
 
     @staticmethod
     def is_indian_market_hours() -> bool:
         """Check if current time is within Indian market hours (09:15 to 15:30 IST, Mon-Fri)."""
-        # Convert UTC to IST (+5:30)
-        utc_now = datetime.now(UTC)
-        ist_now = utc_now + timedelta(hours=5, minutes=30)
+        return is_market_open()
 
-        # Mon=0, Tue=1, Wed=2, Thu=3, Fri=4, Sat=5, Sun=6
-        if ist_now.weekday() >= 5:
-            return False
-
-        ist_time = ist_now.time()
-        market_open = datetime.strptime("09:15", "%H:%M").time()
-        market_close = datetime.strptime("15:30", "%H:%M").time()
-
-        return market_open <= ist_time <= market_close
+    @staticmethod
+    def next_market_open_ist() -> str:
+        """ISO timestamp (with +05:30 offset) of the next market open (next weekday 09:15 IST)."""
+        return next_market_open_ist()
 
     async def is_started(self) -> bool:
         """Check if trading engine is currently started by operator."""
@@ -107,14 +130,16 @@ class EngineControlService:
 
         Requires:
         1. Engine is started by operator (is_started == True)
-        2. Time is within Indian market hours (09:15 to 15:30 IST)
+        2. Time is within the fresh-entry window (09:15 to 15:20 IST, Mon-Fri)
+           — no new risk is initiated after the 15:20 entry cutoff, since such
+           trades could not be approved or square-offs would be due instantly.
         3. NO active trade is currently open (has_active_position == False)
         """
         started = await self.is_started()
-        in_market_hours = self.is_indian_market_hours()
+        in_entry_window = is_new_entry_window()
         has_trade = await self.has_active_position()
 
-        return started and in_market_hours and not has_trade
+        return started and in_entry_window and not has_trade
 
     async def get_status(self) -> EngineStatusRead:
         """Get current engine operational status."""
@@ -136,7 +161,20 @@ class EngineControlService:
         )
 
     async def start_engine(self, user_identifier: str = "Operator") -> EngineStatusRead:
-        """Start trading OS engine workflow processing."""
+        """Start trading OS engine workflow processing.
+
+        Rejects with MarketClosedError when the Indian market is closed
+        (unless require_market_hours is disabled for testing).
+        """
+        if self._require_market_hours and not self.is_indian_market_hours():
+            next_open = self.next_market_open_ist()
+            logger.info(
+                "trading_engine_start_rejected_market_closed",
+                requested_by=user_identifier,
+                next_open_ist=next_open,
+            )
+            raise MarketClosedError(next_open)
+
         now_str = datetime.now(UTC).isoformat()
         self._is_started = True
         self._engine_state = "RUNNING"

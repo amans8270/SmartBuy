@@ -246,14 +246,17 @@ class Container:
             WorkflowRulesValidator(self.state_transition_matrix),
             TradingRulesValidator(expected_account_mode=settings.constitution_account_mode),
             PositionRulesValidator(),
-            RiskRulesValidator(),
+            RiskRulesValidator(min_rr=settings.risk_min_rr),
             ExecutionRulesValidator(),
         )
         self.constitution_engine = ConstitutionEngine(self.constitution_validators)
         self.constitution_audit_service = ConstitutionAuditService(self.event_publisher)
         self.version_service = VersionService(settings)
         self.status_service = StatusService(settings=settings, started_at=self.started_at)
-        self.engine_control_service = EngineControlService(redis_manager=self.redis_manager)
+        self.engine_control_service = EngineControlService(
+            redis_manager=self.redis_manager,
+            require_market_hours=settings.engine_require_market_hours,
+        )
         self.health_service = HealthService(
             settings=settings,
             started_at=self.started_at,
@@ -645,6 +648,9 @@ class Container:
             self.broker_connection = MockBrokerConnection(
                 initial_balance=self.settings.account_balance,
             )
+        # Risk sizing uses live equity (paper/mock/upstox funds), falling back
+        # to settings.account_balance only when funds are unreachable.
+        self.risk_department.attach_broker_connection(self.broker_connection)
         self.order_repository = OrderRepository(self.database_manager)
 
         # Phase 6: Execution Engine
@@ -942,6 +948,7 @@ class Container:
             live_broker=self.broker_connection,
             paper_broker=self.paper_broker_connection,
             event_publisher=self.event_publisher,
+            engine_control_service=self.engine_control_service,
         )
         self.trade_review_timeout_service = ReviewTimeoutService(
             repository=self.trade_review_repository,

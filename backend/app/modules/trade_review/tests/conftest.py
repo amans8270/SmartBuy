@@ -71,6 +71,22 @@ def app() -> FastAPI:
     
     from backend.app.api.dependencies import get_current_user_id
     application.dependency_overrides[get_current_user_id] = lambda: uuid.UUID("00000000-0000-0000-0000-000000000001")
+
+    # The v1 API router requires a DB-backed user; tests substitute a stub admin.
+    from backend.app.api.dependencies import get_current_user
+    from backend.app.modules.auth.domain.entities import User
+    from backend.app.modules.auth.domain.enums import UserRole
+    from datetime import UTC, datetime
+
+    application.dependency_overrides[get_current_user] = lambda: User(
+        id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
+        username="test_admin",
+        email="test_admin@smartbuy.test",
+        role=UserRole.ADMIN,
+        is_active=True,
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
+    )
     
     from backend.app.core.dependency_injection.container import Container
     container = Container(settings)

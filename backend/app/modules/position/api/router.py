@@ -14,6 +14,7 @@ from backend.app.modules.position.domain.entities import (
     PositionTimelineItem,
 )
 from backend.app.modules.position.services.pnl_engine import PnLEngine
+from backend.app.shared.events.market import TickReceived
 
 logger = structlog.get_logger(__name__)
 
@@ -94,11 +95,15 @@ async def post_manual_exit(container: ContainerDep) -> dict[str, str]:
     # Trigger exit recommendations using manual flag
     # Let the coordinator handle evaluation and order routing
     # We will simulate a manual tick trigger
+    import time
+
     await coordinator.on_tick_received(
         TickReceived(
             correlation_id=active.correlation_id,
             symbol=active.symbol,
             price=active.current_price,
+            volume=0,
+            timestamp_ns=time.time_ns(),
             metadata={"manual_exit_requested": True},  # Pass manual flag in metadata
         )
     )

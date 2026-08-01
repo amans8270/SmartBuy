@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     state_order_execution_timeout_seconds: float = Field(default=30.0, gt=0)
     state_position_exit_timeout_seconds: float = Field(default=30.0, gt=0)
 
+    # Engine control
+    # When True, POST /engine/start rejects with market_closed outside 09:15-15:30 IST Mon-Fri.
+    engine_require_market_hours: bool = True
+
     # Constitution
     constitution_account_mode: str = "PAPER"
 
@@ -79,6 +83,16 @@ class Settings(BaseSettings):
     risk_per_trade_pct: float = Field(default=2.0, gt=0, le=100)
     max_daily_loss: float = Field(default=5000.0, gt=0)
     account_balance: float = Field(default=100000.0, gt=0)
+    # Hard floors applied by RiskDepartment before a proposal reaches approval.
+    # 1.5 is the expectancy-positive floor for intraday option buying at ~40%
+    # win rate (Elder/Van Tharp expectancy math); raise to 2.0 to be stricter.
+    risk_min_rr: float = Field(default=1.5, gt=0)
+    risk_min_confidence: float = Field(default=55.0, ge=0, le=100)
+
+    # Exchange contract lot sizes (NSE/BSE 2025 F&O lot revisions).
+    lot_size_nifty: int = Field(default=75, ge=1)
+    lot_size_banknifty: int = Field(default=30, ge=1)
+    lot_size_sensex: int = Field(default=20, ge=1)
 
     # Broker
     broker_mode: str = "MOCK"

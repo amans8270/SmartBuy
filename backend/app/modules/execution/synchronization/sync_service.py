@@ -11,7 +11,12 @@ import structlog
 from backend.app.modules.broker.connections.base import BrokerConnection
 from backend.app.modules.broker.domain.entities import OrderStatus as BrokerOrderStatus
 from backend.app.modules.execution.cache.execution_cache import ExecutionCache
-from backend.app.modules.execution.domain.entities import ExecutionStatus, Order
+from backend.app.modules.execution.domain.entities import (
+    ExecutionHistoryItem,
+    ExecutionSession,
+    ExecutionStatus,
+    Order,
+)
 from backend.app.modules.execution.domain.exceptions import SynchronizationException
 from backend.app.modules.execution.order_manager.manager import OrderManager
 from backend.app.modules.execution.repositories.execution_repository import ExecutionRepository

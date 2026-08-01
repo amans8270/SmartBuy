@@ -52,6 +52,7 @@ class OpportunityCoordinator(EventSubscriber):
         redis_manager: RedisManager,
         market_data_service: Any,
         engine_control_service: Optional[EngineControlService] = None,
+        enforce_trading_window: bool = True,
     ) -> None:
         super().__init__(
             rabbitmq_manager=rabbitmq_manager,
@@ -61,14 +62,14 @@ class OpportunityCoordinator(EventSubscriber):
         )
         self._repository = opportunity_repository
         self._engine_control_service = engine_control_service
-        
+
         # Scanners, Filters, Scorer, Priority
         self._scanner = OpportunityScanner()
         self._signal_filter = SignalFilter()
         self._duplicate_detector = DuplicateDetector()
         self._quality_scorer = QualityScorer()
         self._priority_engine = PriorityEngine()
-        self._validator = OpportunityValidator()
+        self._validator = OpportunityValidator(enforce_trading_window=enforce_trading_window)
         
         # Publisher, Cache, Health
         self._publisher = OpportunityPublisher(event_publisher)

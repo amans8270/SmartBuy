@@ -70,22 +70,16 @@ class TradeReviewCoordinator(EventSubscriber):
         except Exception as exc:
             logger.debug("recommendation_fetch_failed", error=str(exc))
 
-        # Fallback recommendation if database doesn't have it (e.g. mock runs)
+        # A missing recommendation after RiskApproved is a data-consistency
+        # failure. NEVER fabricate trade parameters for a human approver —
+        # fail closed so no invented numbers can ever be reviewed or executed.
         if not rec:
-            rec = {
-                "recommendation_id": correlation_id,
-                "symbol": symbol,
-                "direction": direction,
-                "option_type": "CE",
-                "strike_price": 58200.0,
-                "expiry": "Weekly",
-                "confidence": 0.96,
-                "probability": 0.84,
-                "trade_quality": "A+",
-                "entry_price": 200.0,
-                "stop_loss": 170.0,
-                "target_price": 250.0,
-            }
+            logger.error(
+                "trade_review_aborted_missing_recommendation",
+                correlation_id=str(correlation_id),
+                symbol=symbol,
+            )
+            return
 
         # Research report
         res_report = None
@@ -109,26 +103,35 @@ class TradeReviewCoordinator(EventSubscriber):
         except Exception as exc:
             logger.debug("debate_report_fetch_failed", error=str(exc))
 
-        # Mentor context
+        # Mentor context — only what the mentor actually produced
         mentor_ctx = None
         try:
             m_ctx = await self._mentor_service.get_cached_context()
             if m_ctx:
                 mentor_ctx = {
                     "bias": m_ctx.bias,
-                    "important_level": m_ctx.watch_levels[0] if m_ctx.watch_levels else 24980.0,
+                    "important_level": float(m_ctx.watch_levels[0]) if m_ctx.watch_levels else 0.0,
                     "avoid": m_ctx.avoid,
-                    "special_notes": m_ctx.raw_notes[:100] if m_ctx.raw_notes else "Wait for confirmation above VWAP.",
+                    "special_notes": m_ctx.raw_notes[:100] if m_ctx.raw_notes else "",
                 }
         except Exception as exc:
             logger.debug("mentor_context_fetch_failed", error=str(exc))
 
-        # Risk report mapping
+        # Risk report mapping — quantity comes from Risk's sized metadata;
+        # 0 means "sizing unknown" and fails closed downstream.
+        metadata = getattr(event, "metadata", None) or {}
+        calculated_quantity = int(metadata.get("calculated_quantity") or 0)
+        if calculated_quantity <= 0:
+            logger.warning(
+                "trade_review_missing_sized_quantity",
+                correlation_id=str(correlation_id),
+                symbol=symbol,
+            )
         risk_assessment = {
             "risk_score": event.risk_score,
             "max_loss_amount": event.max_loss,
             "position_value": event.risk_amount,
-            "calculated_quantity": int(event.risk_amount / 500.0) if event.risk_amount > 0 else 50,
+            "calculated_quantity": calculated_quantity,
         }
 
         # 2. Initialize the manual workspace review session

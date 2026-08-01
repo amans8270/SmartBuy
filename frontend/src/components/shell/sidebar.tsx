@@ -3,47 +3,25 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity,
-  BarChart3,
-  BookOpen,
-  Bot,
-  Brain,
   Briefcase,
-  Gauge,
-  LayoutDashboard,
-  LineChart,
-  MessageSquare,
-  Radio,
-  Scale,
+  CheckSquare,
+  Home,
   Settings,
-  Shield,
   Sparkles,
-  Target,
-  Wallet,
-  Workflow,
+  Sun,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/ui-store";
 
+/**
+ * Deliberately tiny: the five things the operator actually does.
+ * Legacy module pages stay reachable via Settings → Advanced tools.
+ */
 const NAV = [
-  { href: "/dashboard", label: "Command", icon: LayoutDashboard },
-  { href: "/approval", label: "Approval", icon: Shield, highlight: true },
-  { href: "/positions", label: "Positions", icon: Briefcase },
-  { href: "/market", label: "Market", icon: LineChart },
-  { href: "/indicators", label: "Indicators", icon: Activity },
-  { href: "/regime", label: "Regime", icon: Gauge },
-  { href: "/strategies", label: "Strategies", icon: Target },
-  { href: "/opportunities", label: "Opportunities", icon: Sparkles },
-  { href: "/research", label: "Research", icon: Brain },
-  { href: "/debate", label: "Debate", icon: MessageSquare },
-  { href: "/decision", label: "Decision", icon: Scale },
-  { href: "/risk", label: "Risk", icon: Shield },
-  { href: "/execution", label: "Execution", icon: Radio },
-  { href: "/paper", label: "Paper", icon: Wallet },
-  { href: "/journal", label: "Journal", icon: BookOpen },
-  { href: "/replay", label: "Replay", icon: Workflow },
-  { href: "/mentor", label: "Mentor AI", icon: Bot },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/dashboard", label: "Home", icon: Home },
+  { href: "/approval", label: "Decisions", icon: CheckSquare, highlight: true },
+  { href: "/trades", label: "Trades", icon: Briefcase },
+  { href: "/muhurat", label: "Muhurat", icon: Sun },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -55,7 +33,7 @@ export function Sidebar() {
     <aside
       className={cn(
         "flex h-full flex-col border-r border-[var(--border)] bg-[var(--panel)]/90 backdrop-blur-xl transition-all",
-        collapsed ? "w-[72px]" : "w-56",
+        collapsed ? "w-[72px]" : "w-52",
       )}
     >
       <div className="flex h-14 items-center gap-2 border-b border-[var(--border)] px-4">
@@ -66,7 +44,7 @@ export function Sidebar() {
           <div>
             <p className="text-sm font-semibold tracking-wide">SmartBuy</p>
             <p className="text-[10px] uppercase tracking-widest text-[var(--muted)]">
-              Trading OS
+              Trading Assistant
             </p>
           </div>
         )}
@@ -80,7 +58,7 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors",
                 active
                   ? "bg-cyan-500/15 text-cyan-200"
                   : "text-[var(--muted)] hover:bg-white/5 hover:text-white",

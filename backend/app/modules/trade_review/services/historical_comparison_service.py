@@ -16,10 +16,11 @@ class HistoricalComparisonService:
         self._learning_repo = learning_repository
 
     async def get_comparison_stats(self, symbol: str, strategy: str) -> dict:
-        """Fetch similar historical trades metrics from learning database.
+        """Fetch similar historical trades metrics from the learning database.
 
-        Aggregates actual performance, falling back to typical benchmark figures
-        if database holds insufficient history.
+        Aggregates actual performance only. When there is no history, every
+        figure is reported as zero/N-A — invented benchmarks must never be
+        shown to an approver as if they were real track record.
         """
         logger.info("querying_learning_engine_history", symbol=symbol, strategy=strategy)
 
@@ -30,27 +31,26 @@ class HistoricalComparisonService:
             analyses = []
 
         if not analyses:
-            # Fallback benchmark averages as requested in prompt
             return {
-                "similar_trades": 487,
-                "win_rate": 82.0,
-                "average_rr": 2.4,
-                "average_holding": "16 Minutes",
-                "largest_drawdown": 9.0,
-                "best_profit": "4.8R",
+                "similar_trades": 0,
+                "win_rate": 0.0,
+                "average_rr": 0.0,
+                "average_holding": "N/A",
+                "largest_drawdown": 0.0,
+                "best_profit": "N/A",
             }
 
         # Dynamic calculations based on available learning outcomes
         total_trades = len(analyses)
         profitable = sum(1 for a in analyses if str(a.outcome).upper() == "PROFIT")
-        win_rate = round((profitable / total_trades) * 100.0, 1) if total_trades > 0 else 82.0
+        win_rate = round((profitable / total_trades) * 100.0, 1) if total_trades > 0 else 0.0
 
-        # Simple averages
+        # Fields the learning store does not track stay honestly unknown
         return {
             "similar_trades": total_trades,
             "win_rate": win_rate,
-            "average_rr": 2.4,
-            "average_holding": "16 Minutes",
-            "largest_drawdown": 9.0,
-            "best_profit": "4.8R",
+            "average_rr": 0.0,
+            "average_holding": "N/A",
+            "largest_drawdown": 0.0,
+            "best_profit": "N/A",
         }

@@ -192,14 +192,14 @@ async def set_daily_token(
         )
 
     # Encrypt and persist
-    encrypted = container.token_manager.encrypt(token)
+    encrypted = container.broker_token_manager.encrypt(token)
     broker_token = BrokerToken(
         client_id=container.settings.upstox_client_id,
         access_token=encrypted,
         refresh_token=None,
         expires_at=expires_at or (now + timedelta(hours=24)),
     )
-    await container.token_repository.save(broker_token)
+    await container.broker_token_repository.save(broker_token)
 
     minutes_remaining = int((broker_token.expires_at - now).total_seconds() / 60) if broker_token.expires_at else None
 
@@ -219,10 +219,10 @@ async def get_token_status(container: ContainerDep) -> TokenStatusResponse:
     client_id = container.settings.upstox_client_id
 
     # 1. Try database token first
-    db_token = await container.token_repository.get(client_id)
+    db_token = await container.broker_token_repository.get(client_id)
     if db_token:
         try:
-            raw = container.token_manager.decrypt(db_token.access_token)
+            raw = container.broker_token_manager.decrypt(db_token.access_token)
             expires_at = _decode_jwt_exp(raw) or db_token.expires_at
             is_valid = bool(expires_at and expires_at > now)
             mins = int((expires_at - now).total_seconds() / 60) if (expires_at and is_valid) else 0

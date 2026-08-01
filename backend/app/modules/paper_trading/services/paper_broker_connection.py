@@ -16,6 +16,9 @@ from backend.app.modules.broker.domain.entities import (
 )
 from backend.app.modules.paper_trading.domain.entities import PaperFill
 from backend.app.modules.paper_trading.repositories.paper_repository import PaperRepository
+from backend.app.modules.paper_trading.services.indian_cost_model import (
+    indian_option_round_trip_cost,
+)
 from backend.app.modules.paper_trading.services.paper_account_manager import PaperAccountManager
 from backend.app.modules.position.repositories.position_repository import PositionRepository
 
@@ -135,7 +138,15 @@ class PaperBrokerConnection(BrokerConnection):
                         entry_price = ltp
 
                 pnl = (simulated_fill_price - entry_price) * order.quantity
-                await self._account_manager.settle_position(pnl=pnl, brokerage=brokerage)
+                # Charge the FULL statutory round-trip cost (STT/exchange/SEBI/
+                # GST/stamp), not just one ₹20 leg — otherwise paper P&L flatters
+                # the strategy by several times the real cost drag.
+                costs = indian_option_round_trip_cost(
+                    buy_turnover=entry_price * order.quantity,
+                    sell_turnover=simulated_fill_price * order.quantity,
+                    brokerage_per_order=FLAT_BROKERAGE_FEE,
+                )
+                await self._account_manager.settle_position(pnl=pnl, brokerage=costs.total)
 
         self._orders[broker_order_id] = status
         return OrderResponse(

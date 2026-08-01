@@ -12,6 +12,7 @@ from backend.app.core.config.settings import Settings
 from backend.app.modules.trade_review.cache.review_cache import ReviewCache
 from backend.app.modules.trade_review.domain.entities import (
     ReviewActionRecord,
+    ReviewSession,
     ReviewStatus,
 )
 from backend.app.modules.trade_review.domain.exceptions import (
@@ -50,6 +51,7 @@ class TraderActionService:
         live_broker: BrokerConnection,
         paper_broker: BrokerConnection,
         event_publisher: Any,  # global core event publisher
+        engine_control_service: Any | None = None,
     ) -> None:
         self._settings = settings
         self._repo = repository
@@ -61,6 +63,7 @@ class TraderActionService:
         self._live_broker = live_broker
         self._paper_broker = paper_broker
         self._event_publisher = event_publisher
+        self._engine_control_service = engine_control_service
 
     async def approve_review(
         self,
@@ -83,14 +86,20 @@ class TraderActionService:
         if is_locked:
             raise WorkflowLockedException(session.correlation_id)
 
-        has_active = self._settings.startup_connect_external  # Check positions or connection status
+        # Real gates: a second concurrent position would silently double risk.
+        has_active = False
+        if self._engine_control_service is not None:
+            try:
+                has_active = await self._engine_control_service.has_active_position()
+            except Exception as exc:
+                logger.warning("approve_active_position_check_failed", error=str(exc))
 
         self._validator.validate_action(
             session_status=session.status,
             seconds_remaining=session.seconds_remaining,
-            has_active_position=False,  # Checked dynamically or passed in
-            is_locked=False,
-            broker_connected=True,  # Assuming connected
+            has_active_position=has_active,
+            is_locked=is_locked,
+            broker_connected=True,
         )
 
         await self._lock_manager.acquire_lock(session.correlation_id)
@@ -426,9 +435,19 @@ class TraderActionService:
         )
 
         # Execute trade on Paper Trading Broker Connection
-        rec = session.workspace.section_1_recommendation if session.workspace else None
-        qty = session.workspace.section_7_risk.position_size if session.workspace else 50
-        direction_val = OrderSide.BUY if rec and rec.recommendation == "BUY" else OrderSide.SELL
+        if not session.workspace:
+            raise ApprovalException("Cannot paper-trade: workspace missing from session")
+        rec = session.workspace.section_1_recommendation
+        qty = int(session.workspace.section_7_risk.position_size or 0)
+        if qty <= 0:
+            raise ApprovalException("Cannot paper-trade: position_size missing from risk section")
+        # "100.0" fallback price is illegal in any execution path — fail closed.
+        capital = float(session.workspace.section_7_risk.capital_required or 0.0)
+        if capital <= 0:
+            raise ApprovalException("Cannot paper-trade: capital_required missing from risk section")
+        if not rec or str(rec.recommendation or "").upper() not in {"BUY", "SELL"}:
+            raise ApprovalException("Cannot paper-trade: recommendation missing from workspace")
+        direction_val = OrderSide.BUY if str(rec.recommendation).upper() == "BUY" else OrderSide.SELL
 
         order = BrokerOrder(
             correlation_id=session.correlation_id,
@@ -436,7 +455,7 @@ class TraderActionService:
             direction=direction_val,
             quantity=qty,
             order_type=OrderType.MARKET,
-            price=session.workspace.section_7_risk.capital_required / qty if qty > 0 else 100.0,
+            price=capital / qty,
         )
 
         try:

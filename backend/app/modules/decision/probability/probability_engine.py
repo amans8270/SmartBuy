@@ -30,27 +30,18 @@ class HistoricalProbabilityEngine:
                 if setup.get("is_winning_trade", False):
                     matching_wins += 1
 
-        # 2. Fallback to calibrated strategy/regime matrix if no historical logs match
+        # 2. Empirical estimate wins; otherwise fall back to an honestly-flagged
+        # neutral prior. (The previous "calibrated matrix" claimed 72–83% win
+        # rates with no backing data — dangerous fiction downstream.)
+        ungrounded_prior = total_matches == 0
         if total_matches > 0:
             win_probability = matching_wins / total_matches
             expected_rr = sum(s.get("rr_ratio", 2.0) for s in historical_setups) / len(historical_setups)
         else:
-            # Baseline matrices based on regime strength
-            strategy_clean = strategy.lower().replace(" ", "")
-            regime_clean = market_regime.lower()
-
-            if "vwap" in strategy_clean:
-                win_probability = 0.72 if "bullish" in regime_clean else 0.60
-                expected_rr = 2.2
-            elif "sweep" in strategy_clean or "liquidity" in strategy_clean:
-                win_probability = 0.78 if "bullish" in regime_clean else 0.65
-                expected_rr = 2.8
-            elif "expiry" in strategy_clean:
-                win_probability = 0.83 if "bullish" in regime_clean else 0.55
-                expected_rr = 2.4
-            else:
-                win_probability = 0.65
-                expected_rr = 2.0
+            # Neutral prior: we simply do not know. 0.50 break-even and the
+            # minimum viable R:R — NOT presented as empirical evidence.
+            win_probability = 0.50
+            expected_rr = 1.5
 
         # Adjust for volatility decay
         if volatility_level > 80.0:
@@ -65,9 +56,11 @@ class HistoricalProbabilityEngine:
             strategy=strategy,
             win_probability=win_probability,
             expected_rr=expected_rr,
+            ungrounded_prior=ungrounded_prior,
         )
 
         return {
             "win_probability": round(win_probability, 2),
             "expected_rr": round(expected_rr, 2),
+            "ungrounded_prior": ungrounded_prior,
         }

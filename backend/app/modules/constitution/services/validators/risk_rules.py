@@ -19,6 +19,10 @@ class RiskRulesValidator(BaseRuleValidator):
 
     category: ClassVar[RuleCategory] = RuleCategory.RISK
 
+    def __init__(self, min_rr: float = 2.0) -> None:
+        """R:R floor, unified with RiskDepartment (settings.risk_min_rr)."""
+        self._min_rr = float(min_rr) if min_rr and min_rr > 0 else 2.0
+
     async def validate(self, context: ValidationContext) -> list[RuleEvaluation]:
         """Return risk-rule evaluations."""
 
@@ -96,17 +100,17 @@ class RiskRulesValidator(BaseRuleValidator):
         reward = abs(target - entry)
         rr_ratio = reward / risk if risk > 0 else 0.0
 
-        if rr_ratio < 2.0:
+        if rr_ratio < self._min_rr:
             return failed(
                 "RULE_RISK_MIN_RR_RATIO",
                 self.category,
                 "SUBPAR_RISK_REWARD_RATIO",
-                f"Risk to reward ratio {rr_ratio:.2f}:1 is below the minimum required 2.0:1 threshold.",
+                f"Risk to reward ratio {rr_ratio:.2f}:1 is below the minimum required {self._min_rr}:1 threshold.",
             )
 
         return passed(
             "RULE_RISK_MIN_RR_RATIO",
             self.category,
-            f"Risk to reward ratio {rr_ratio:.2f}:1 meets minimum 2.0:1 threshold.",
+            f"Risk to reward ratio {rr_ratio:.2f}:1 meets minimum {self._min_rr}:1 threshold.",
         )
 

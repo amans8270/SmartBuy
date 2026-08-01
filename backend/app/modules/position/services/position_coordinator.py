@@ -42,6 +42,7 @@ from backend.app.shared.events.market import OptionChainUpdated, TickReceived
 from backend.app.shared.events.position import BrokerOrderUpdated, BrokerPositionUpdated
 
 from backend.app.core.services.engine_control import EngineControlService
+from backend.app.shared.utils.market_hours import now_ist
 
 logger = structlog.get_logger(__name__)
 
@@ -127,9 +128,19 @@ class PositionCoordinator(EventSubscriber):
             option_type = "PE" if event.symbol.upper().endswith("PE") else "CE"
             strike_price = 0.0
 
-            # Default SL at 15% and Target at 20%
-            sl = event.filled_price * 0.85
-            target = event.filled_price * 1.20
+            # Prefer the trade plan's SL/targets from event metadata; fallback 15%/20%.
+            # Previously this path discarded the plan entirely, so risk-sized
+            # quantities no longer matched the stop actually attached here.
+            meta = event.metadata if isinstance(getattr(event, "metadata", None), dict) else {}
+            sl = float(meta.get("stop_loss") or 0.0) or event.filled_price * 0.85
+            target = float(meta.get("target_1") or meta.get("target_price") or 0.0) or event.filled_price * 1.20
+            target_2_raw = float(meta.get("target_2") or 0.0)
+            # Safety: long-premium SL must be below entry, targets above it
+            if sl >= event.filled_price:
+                sl = event.filled_price * 0.85
+            if target <= event.filled_price:
+                target = event.filled_price * 1.20
+            target_2 = target_2_raw if target_2_raw > event.filled_price else target * 1.10
 
             new_position = ActivePosition(
                 correlation_id=event.correlation_id,
@@ -142,6 +153,7 @@ class PositionCoordinator(EventSubscriber):
                 initial_stop_loss=sl,
                 current_stop_loss=sl,
                 target_1=target,
+                target_2=target_2,
                 highest_price_since_entry=event.filled_price,
                 lowest_price_since_entry=event.filled_price,
                 status=PositionStatus.CREATED,
@@ -309,7 +321,8 @@ class PositionCoordinator(EventSubscriber):
             if hasattr(event, "metadata") and event.metadata:
                 manual_exit = event.metadata.get("manual_exit_requested", False)
 
-            current_ist = datetime.now(UTC).strftime("%H:%M")  # Placeholder time
+            # IST (not UTC) drives the 15:20 mandatory square-off rule.
+            current_ist = now_ist().strftime("%H:%M")
             signal, reason_enum, description = self.exit_analysis_engine.evaluate(
                 updated_pos,
                 current_time=current_ist,

@@ -1,34 +1,38 @@
 """Trade Opportunity Engine unit and integration tests."""
 
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4, UUID
-import pytest
+from uuid import uuid4
 
-from backend.app.modules.trade_opportunity.domain.entities import TradeOpportunity, ScoringMetrics
-from backend.app.modules.trade_opportunity.domain.enums import OpportunityStatus, OpportunityPriority
-from backend.app.modules.trade_opportunity.domain.exceptions import ValidationException
-from backend.app.modules.trade_opportunity.detectors.vwap_detector import VWAPDetector
+import pytest
+from backend.app.modules.trade_opportunity.cache.opportunity_cache import OpportunityCache
 from backend.app.modules.trade_opportunity.detectors.breakout_detector import BreakoutDetector
-from backend.app.modules.trade_opportunity.detectors.pullback_detector import EMAPullbackDetector
-from backend.app.modules.trade_opportunity.detectors.volume_detector import VolumeSpikeDetector
-from backend.app.modules.trade_opportunity.detectors.oi_detector import OIDetector
 from backend.app.modules.trade_opportunity.detectors.liquidity_detector import LiquidityDetector
+from backend.app.modules.trade_opportunity.detectors.oi_detector import OIDetector
+from backend.app.modules.trade_opportunity.detectors.pullback_detector import EMAPullbackDetector
 from backend.app.modules.trade_opportunity.detectors.trend_detector import TrendDetector
 from backend.app.modules.trade_opportunity.detectors.volatility_detector import VolatilityDetector
-from backend.app.modules.trade_opportunity.filters.signal_filter import SignalFilter
+from backend.app.modules.trade_opportunity.detectors.volume_detector import VolumeSpikeDetector
+from backend.app.modules.trade_opportunity.detectors.vwap_detector import VWAPDetector
+from backend.app.modules.trade_opportunity.domain.entities import TradeOpportunity
+from backend.app.modules.trade_opportunity.domain.enums import OpportunityStatus
+from backend.app.modules.trade_opportunity.domain.exceptions import ValidationException
 from backend.app.modules.trade_opportunity.filters.duplicate_detector import DuplicateDetector
-from backend.app.modules.trade_opportunity.scoring.quality_scorer import QualityScorer
+from backend.app.modules.trade_opportunity.filters.signal_filter import SignalFilter
 from backend.app.modules.trade_opportunity.scoring.priority_engine import PriorityEngine
-from backend.app.modules.trade_opportunity.validators.opportunity_validator import OpportunityValidator
-from backend.app.modules.trade_opportunity.cache.opportunity_cache import OpportunityCache
-from backend.app.modules.trade_opportunity.services.opportunity_coordinator import OpportunityCoordinator
+from backend.app.modules.trade_opportunity.scoring.quality_scorer import QualityScorer
+from backend.app.modules.trade_opportunity.services.opportunity_coordinator import (
+    OpportunityCoordinator,
+)
 from backend.app.modules.trade_opportunity.tasks.replay_processor import ReplayProcessor
+from backend.app.modules.trade_opportunity.validators.opportunity_validator import (
+    OpportunityValidator,
+)
 
 
 @pytest.fixture
 def base_time() -> datetime:
-    return datetime(2026, 7, 10, 9, 30, tzinfo=timezone.utc)
+    return datetime(2026, 7, 10, 9, 30, tzinfo=UTC)
 
 
 def test_independent_detectors() -> None:
@@ -124,7 +128,8 @@ def test_opportunity_validator() -> None:
         "score": 90.0,
         "reason": "Test reason",
         "market_regime": "TRENDING_BULLISH",
-        "created_at": datetime.now(timezone.utc),
+        # Deterministic in-window timestamp: 05:30 UTC = 11:00 IST, Monday
+        "created_at": datetime(2026, 8, 3, 5, 30, tzinfo=UTC),
     }
     
     # Valid candidate
@@ -168,6 +173,9 @@ async def test_coordinator_scanning_flow(base_time) -> None:
         event_publisher=event_pub,
         redis_manager=redis_mgr,
         market_data_service=mdata_service,
+        # Offline component test running at an unknown wall-clock day/time:
+        # the market-window gate is covered by dedicated validator tests.
+        enforce_trading_window=False,
     )
     
     opps = await coord.process_scans("NIFTY", "1M")
@@ -191,10 +199,10 @@ async def test_replay_processor(base_time) -> None:
 
 
 def test_api_endpoints() -> None:
+    from backend.app.core.dependency_injection.container import get_container
+    from backend.app.modules.trade_opportunity.api.router import router as opportunity_router
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from backend.app.modules.trade_opportunity.api.router import router as opportunity_router
-    from backend.app.core.dependency_injection.container import get_container
     
     app = FastAPI()
     app.include_router(opportunity_router)
@@ -210,7 +218,7 @@ def test_api_endpoints() -> None:
         status=OpportunityStatus.VALIDATED,
         market_regime="TRENDING_BULLISH",
         reason="Test reason",
-        created_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
     )
     
     mock_container = MagicMock()

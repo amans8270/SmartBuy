@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
 import { Sidebar } from "@/components/shell/sidebar";
 import { Topbar } from "@/components/shell/topbar";
 import { getUnreadCount } from "@/lib/api/trading";
@@ -51,7 +50,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   if (!hydrated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--background)] text-[var(--muted)]">
-        <p className="font-mono text-xs tracking-[0.3em]">LOADING SESSION…</p>
+        <p className="text-sm">Loading…</p>
       </div>
     );
   }
@@ -61,17 +60,12 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <motion.div
-      className="flex h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]"
-      initial={{ opacity: 0, filter: "blur(10px)", scale: 1.02 }}
-      animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-    >
+    <div className="flex h-screen overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar unread={unread} />
         <main className="flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
       </div>
-    </motion.div>
+    </div>
   );
 }

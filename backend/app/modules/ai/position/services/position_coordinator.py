@@ -57,9 +57,11 @@ class PositionCoordinator(EventSubscriber):
         self._throttle_seconds = settings.ai_position_tick_throttle_seconds
         self._eval_interval_seconds = settings.ai_position_eval_interval_seconds
 
-        # Time tracking in monotonic seconds
-        self._last_tick_eval_time: float = 0.0
-        self._last_interval_eval_time: float = 0.0
+        # Time tracking in monotonic seconds. Both must exist before the
+        # first tick — previously these were referenced before assignment,
+        # raising AttributeError on the live tick hot path.
+        self._last_tick_processed_at: float = 0.0
+        self._last_eval_at: float = 0.0
 
     def get_active_position(self):
         """Delegate active position query to position manager."""

@@ -1,7 +1,11 @@
 # SmartBuy Trading OS — Frontend Implementation Plan
 
+> **⚠️ Superseded (2026-08-01):** the cinematic HUD plan below has been replaced by
+> [`REBUILD_PLAN.md`](./REBUILD_PLAN.md) — a simpler, non-tech-user-first UI (5-item
+> nav, daily ritual dashboard, Muhurat tab). This file is kept for history.
+
 **Date:** 2026-07-19  
-**Status:** Approved product decisions locked  
+**Status:** Superseded — see REBUILD_PLAN.md  
 **Backend:** FastAPI JWT API + WebSockets (no UI exists yet)
 
 ---

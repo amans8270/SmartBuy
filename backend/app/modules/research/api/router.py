@@ -3,6 +3,7 @@
 from uuid import UUID
 from typing import Dict, Any, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, status
+from starlette.websockets import WebSocketState
 from typing_extensions import Annotated
 import structlog
 
@@ -24,8 +25,10 @@ class ResearchConnectionManager:
         self.active_connections: List[WebSocket] = []
 
     async def connect(self, websocket: WebSocket) -> None:
-        await websocket.accept()
-        self.active_connections.append(websocket)
+        if getattr(websocket, "client_state", None) != WebSocketState.CONNECTED:
+            await websocket.accept()
+        if websocket not in self.active_connections:
+            self.active_connections.append(websocket)
         logger.info("research_ws_client_connected", count=len(self.active_connections))
 
     def disconnect(self, websocket: WebSocket) -> None:

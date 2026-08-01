@@ -320,7 +320,8 @@ async def test_market_data_service() -> None:
     assert opt_proc.process_option_chain.called
 
 
-def test_market_ws_manager() -> None:
+@pytest.mark.asyncio
+async def test_market_ws_manager() -> None:
     from fastapi import WebSocket
     from backend.app.modules.market_data.websocket.market_ws import WebSocketManager
 
@@ -329,12 +330,15 @@ def test_market_ws_manager() -> None:
     ws.accept = AsyncMock()
     ws.send_json = AsyncMock()
 
-    asyncio_ref().run(manager.connect_ticks("NIFTY", ws))
+    # Connection is idempotent and deduplicates entries (guarded accept)
+    await manager.connect_ticks("NIFTY", ws)
     assert ws.accept.called
     assert ws in manager._tick_connections["NIFTY"]
+    await manager.connect_ticks("NIFTY", ws)
+    assert manager._tick_connections["NIFTY"].count(ws) == 1
 
     tick = Tick(symbol="NIFTY", price=24500.0, volume=100, timestamp=datetime.now(UTC))
-    asyncio_ref().run(manager.broadcast_tick(tick))
+    await manager.broadcast_tick(tick)
     assert ws.send_json.called
 
     manager.disconnect_ticks("NIFTY", ws)

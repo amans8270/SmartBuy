@@ -1,7 +1,13 @@
 "use client";
 
 import { create } from "zustand";
-import { getEngineStatus, startEngine, stopEngine } from "@/lib/api/trading";
+import {
+  getEngineStatus,
+  getMarketClosedInfo,
+  startEngine,
+  stopEngine,
+  type MarketClosedInfo,
+} from "@/lib/api/trading";
 import type { EngineStatus } from "@/lib/api/types";
 
 type EngineState = {
@@ -15,10 +21,13 @@ type EngineState = {
   startedAt: string | null;
   loading: boolean;
   error: string | null;
+  /** Set when start is rejected because the market is closed. */
+  marketClosed: MarketClosedInfo | null;
   fetchStatus: () => Promise<EngineStatus | null>;
   start: () => Promise<boolean>;
   stop: () => Promise<boolean>;
   toggle: () => Promise<boolean>;
+  clearMarketClosed: () => void;
 };
 
 export const useEngineStore = create<EngineState>((set, get) => ({
@@ -32,6 +41,7 @@ export const useEngineStore = create<EngineState>((set, get) => ({
   startedAt: null,
   loading: false,
   error: null,
+  marketClosed: null,
 
   fetchStatus: async () => {
     try {
@@ -56,7 +66,7 @@ export const useEngineStore = create<EngineState>((set, get) => ({
   },
 
   start: async () => {
-    set({ loading: true, error: null });
+    set({ loading: true, error: null, marketClosed: null });
     try {
       const res = await startEngine();
       set({
@@ -72,14 +82,19 @@ export const useEngineStore = create<EngineState>((set, get) => ({
       });
       return true;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to start engine";
-      set({ loading: false, error: msg });
+      const closed = getMarketClosedInfo(err);
+      const msg = closed
+        ? closed.message
+        : err instanceof Error
+          ? err.message
+          : "Failed to start engine";
+      set({ loading: false, error: msg, marketClosed: closed });
       return false;
     }
   },
 
   stop: async () => {
-    set({ loading: true, error: null });
+    set({ loading: true, error: null, marketClosed: null });
     try {
       const res = await stopEngine();
       set({
@@ -109,4 +124,6 @@ export const useEngineStore = create<EngineState>((set, get) => ({
       return await start();
     }
   },
+
+  clearMarketClosed: () => set({ marketClosed: null }),
 }));

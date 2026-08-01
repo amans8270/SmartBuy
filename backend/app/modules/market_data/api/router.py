@@ -1,6 +1,6 @@
 """Market data REST API endpoints."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from backend.app.core.dependency_injection.container import Container, get_container

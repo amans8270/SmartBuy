@@ -2,10 +2,12 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi import status as http_status
 
 from backend.app.api.dependencies import get_current_user
 from backend.app.core.dependency_injection.container import Container, get_container
+from backend.app.core.services.engine_control import MarketClosedError
 from backend.app.modules.auth.domain.entities import User
 from backend.app.shared.schemas.health import HealthRead
 from backend.app.shared.schemas.status import EngineStatusRead, StatusRead
@@ -49,10 +51,23 @@ async def engine_start(
     user: CurrentUserDep,
     container: ContainerDep,
 ) -> EngineStatusRead:
-    """Start trading engine execution pipeline (requires authentication)."""
+    """Start trading engine execution pipeline (requires authentication).
+
+    Rejects with 400 {code: market_closed} outside Indian market hours.
+    """
 
     operator = user.email or user.username or "Operator"
-    return await container.engine_control_service.start_engine(user_identifier=operator)
+    try:
+        return await container.engine_control_service.start_engine(user_identifier=operator)
+    except MarketClosedError as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "market_closed",
+                "message": str(exc),
+                "next_open_ist": exc.next_open_ist,
+            },
+        ) from exc
 
 
 @router.post("/engine/stop", response_model=EngineStatusRead)

@@ -1,6 +1,6 @@
 """Analytics calculations engine."""
 
-from datetime import date, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from typing import Optional
 
 from backend.app.core.config.settings import Settings
