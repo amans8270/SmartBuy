@@ -16,8 +16,8 @@ const RULES = [
     description:
       "If the paper (or live) portfolio loses 2% in a single trading session, the system automatically halts all new recommendations for the remainder of that day. No override is possible.",
     tag: "CAPITAL PROTECTION",
-    tagColor: "var(--loss)",
-    tagBg: "var(--loss-bg)",
+    tagColor: "var(--lp-loss)",
+    tagBg: "var(--lp-loss-bg)",
   },
   {
     number: "02",
@@ -34,8 +34,8 @@ const RULES = [
     description:
       "No more than 3 active option positions may be open at any point. This prevents over-leveraging and ensures each trade receives full monitoring bandwidth from the AI system.",
     tag: "RISK CONCENTRATION",
-    tagColor: "var(--accent)",
-    tagBg: "var(--accent-light)",
+    tagColor: "var(--lp-accent)",
+    tagBg: "var(--lp-accent-light)",
   },
   {
     number: "03",
@@ -51,8 +51,8 @@ const RULES = [
     description:
       "All open positions are automatically squared off at 15:20 IST, 10 minutes before market close. This eliminates overnight gap risk and theta-bleed from holding expiring contracts.",
     tag: "INTRADAY SAFETY",
-    tagColor: "var(--profit)",
-    tagBg: "var(--profit-bg)",
+    tagColor: "var(--lp-profit)",
+    tagBg: "var(--lp-profit-bg)",
   },
   {
     number: "04",
@@ -111,7 +111,7 @@ export function ConstitutionSection() {
             }}
           >
             The AI{" "}
-            <em style={{ fontStyle: "italic", color: "var(--accent)" }}>
+            <em style={{ fontStyle: "italic", color: "var(--lp-accent)" }}>
               Constitution
             </em>
             {" "}— 4 rules that cannot be broken
@@ -143,7 +143,7 @@ export function ConstitutionSection() {
               key={rule.number}
               style={{
                 background: "var(--bg-surface)",
-                border: "1px solid var(--border)",
+                border: "1px solid var(--lp-border)",
                 borderRadius: "18px",
                 padding: "28px",
                 display: "flex",
@@ -187,7 +187,7 @@ export function ConstitutionSection() {
                     height: "44px",
                     borderRadius: "12px",
                     background: "var(--bg-surface-2)",
-                    border: "1px solid var(--border)",
+                    border: "1px solid var(--lp-border)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -271,7 +271,7 @@ export function ConstitutionSection() {
             marginTop: "48px",
             padding: "24px 28px",
             background: "var(--bg-surface)",
-            border: "1px solid var(--border)",
+            border: "1px solid var(--lp-border)",
             borderRadius: "14px",
             display: "flex",
             flexWrap: "wrap",
@@ -281,7 +281,7 @@ export function ConstitutionSection() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ color: "var(--profit)", flexShrink: 0 }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ color: "var(--lp-profit)", flexShrink: 0 }}>
               <path d="M12 2L4 6v6c0 5 3.6 9.4 8 10 4.4-.6 8-5 8-10V6l-8-4z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>
               <path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
@@ -299,12 +299,12 @@ export function ConstitutionSection() {
                   gap: "5px",
                   padding: "5px 12px",
                   borderRadius: "999px",
-                  background: "var(--profit-bg)",
+                  background: "var(--lp-profit-bg)",
                   border: "1px solid rgba(4,120,87,0.18)",
                   fontFamily: "var(--font-mono)",
                   fontSize: "11px",
                   fontWeight: 600,
-                  color: "var(--profit)",
+                  color: "var(--lp-profit)",
                 }}
               >
                 ✓ {pill}

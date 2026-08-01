@@ -40,7 +40,7 @@ export function Footer() {
     <footer
       style={{
         backgroundColor: "var(--bg-surface)",
-        borderTop: "1px solid var(--border)",
+        borderTop: "1px solid var(--lp-border)",
       }}
     >
       {/* ── CTA Banner ── */}
@@ -109,7 +109,7 @@ export function Footer() {
                 padding: "12px 28px",
                 borderRadius: "10px",
                 background: "#FFFFFF",
-                color: "var(--accent-dark)",
+                color: "var(--lp-accent-dark)",
                 fontFamily: "var(--font-body)",
                 fontSize: "15px",
                 fontWeight: 700,
@@ -260,13 +260,13 @@ export function Footer() {
         </div>
 
         {/* ── Divider ── */}
-        <div style={{ height: "1px", background: "var(--border)", margin: "40px 0 28px" }} />
+        <div style={{ height: "1px", background: "var(--lp-border)", margin: "40px 0 28px" }} />
 
         {/* ── SEBI Disclaimer ── */}
         <div
           style={{
             background: "var(--bg-surface-2)",
-            border: "1px solid var(--border)",
+            border: "1px solid var(--lp-border)",
             borderRadius: "10px",
             padding: "16px 20px",
             marginBottom: "28px",
@@ -334,7 +334,7 @@ export function Footer() {
                 padding: "3px 8px",
                 borderRadius: "4px",
                 background: "var(--bg-surface-2)",
-                border: "1px solid var(--border)",
+                border: "1px solid var(--lp-border)",
               }}
             >
               NSE · BSE · MCX Data

@@ -1,302 +1,306 @@
 @import "tailwindcss";
 
-/* ─────────────────────────────────────────
-   SMARTBUY — Editorial Cream Design System
-   Inspired by: Linear, Stripe, Groww, Upstox
-───────────────────────────────────────── */
-
+/* ════════════════════════════════════════════════
+   DASHBOARD / LOGIN / OS — Original dark theme
+   (DO NOT modify these tokens)
+════════════════════════════════════════════════ */
 :root {
-  /* ── DASHBOARD / LOGIN (original dark theme) ─────────────────────────── */
-  /* These tokens are used by the existing dashboard, login, and OS pages.  */
-  /* DO NOT change these — they preserve the dark trading dashboard theme.  */
-  --background:      #0b0e14;
-  --foreground:      #f3f4f6;
-  --muted:           #9ca3af;
-  --panel:           #111827;
-  --panel-glass:     rgba(17, 24, 39, 0.65);
-  --border-warm:     rgba(245, 158, 11, 0.14);
-  --accent-gold:     #f59e0b;
-  --accent-amber:    #eab308;
-  --accent-champagne:#fde68a;
-  --profit-emerald:  #10b981;
-  --loss-rose:       #f43f5e;
-  --font-sans:       var(--font-geist-sans, system-ui, sans-serif);
-  --font-mono:       var(--font-geist-mono, monospace);
+  --background: #05070d;
+  --foreground: #e8eef7;
+  --muted: #8b9bb4;
+  --panel: #0b1220;
+  --panel-2: #0a101c;
+  --border: rgba(103, 232, 249, 0.14);
+  --accent: #22d3ee;
+  --profit: #4ade80;
+  --loss: #fb7185;
+  --warn: #fbbf24;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
 
-  /* ── LANDING PAGE (cream editorial theme) ─────────────────────────────── */
-  /* These NEW tokens are only used by landing page components.              */
-  /* They are additive — no existing token names are overwritten.            */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-panel: var(--panel);
+  --color-accent: var(--accent);
+  --color-profit: var(--profit);
+  --color-loss: var(--loss);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
 
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(34, 211, 238, 0.35);
+  color: white;
+}
+
+/* Scrollbars */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(34, 211, 238, 0.25);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Jarvis / HUD cinematic layers */
+.jarvis-grid {
+  background-image:
+    linear-gradient(rgba(34, 211, 238, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, black 20%, transparent 75%);
+}
+
+.jarvis-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(255, 255, 255, 0.035) 3px
+  );
+}
+
+.jarvis-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 40%,
+    rgba(0, 0, 0, 0.55) 100%
+  );
+}
+
+@keyframes jarvis-orb-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes jarvis-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes jarvis-core-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes jarvis-link-blink {
+  0%,
+  100% {
+    opacity: 0.15;
+    box-shadow: 0 0 4px rgba(34, 211, 238, 0.2);
+  }
+  40% {
+    opacity: 1;
+    box-shadow:
+      0 0 12px rgba(34, 211, 238, 0.95),
+      0 0 28px rgba(34, 211, 238, 0.55);
+  }
+  55% {
+    opacity: 0.35;
+  }
+  70% {
+    opacity: 0.95;
+    box-shadow:
+      0 0 10px rgba(103, 232, 249, 0.9),
+      0 0 22px rgba(34, 211, 238, 0.45);
+  }
+}
+
+@keyframes jarvis-dash-orbit {
+  to {
+    stroke-dashoffset: -220;
+  }
+}
+
+@keyframes jarvis-ring-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes jarvis-sweep {
+  0% {
+    transform: rotate(0deg);
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: rotate(360deg);
+    opacity: 0.15;
+  }
+}
+
+@keyframes jarvis-node-travel {
+  0% {
+    offset-distance: 0%;
+    opacity: 0.2;
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0.2;
+  }
+}
+
+.jarvis-orb-pulse {
+  animation: jarvis-orb-pulse 2.8s ease-in-out infinite;
+}
+
+.jarvis-ring-spin {
+  animation: jarvis-ring-spin 10s linear infinite;
+}
+
+.jarvis-ring-spin-rev {
+  animation: jarvis-ring-spin 16s linear infinite reverse;
+}
+
+.jarvis-core-pulse {
+  animation: jarvis-core-pulse 1.8s ease-in-out infinite;
+}
+
+.jarvis-link-blink {
+  animation: jarvis-link-blink 1.4s ease-in-out infinite;
+}
+
+.jarvis-ring-breathe {
+  animation: jarvis-ring-breathe 2.2s ease-in-out infinite;
+}
+
+.jarvis-dash-orbit {
+  animation: jarvis-dash-orbit 2.8s linear infinite;
+}
+
+.jarvis-sweep {
+  animation: jarvis-sweep 4s linear infinite;
+}
+
+.jarvis-node-travel {
+  animation: jarvis-node-travel 3.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .jarvis-orb-pulse,
+  .jarvis-ring-spin,
+  .jarvis-ring-spin-rev,
+  .jarvis-core-pulse,
+  .jarvis-link-blink,
+  .jarvis-ring-breathe,
+  .jarvis-dash-orbit,
+  .jarvis-sweep,
+  .jarvis-node-travel {
+    animation: none !important;
+  }
+}
+
+
+/* ════════════════════════════════════════════════
+   LANDING PAGE ONLY — Cream editorial theme
+   Used exclusively by /src/components/landing/*
+   These are NEW token names — nothing overwritten.
+════════════════════════════════════════════════ */
+:root {
   /* Backgrounds */
-  --bg-primary:      #FAFAF8;
-  --bg-surface:      #FFFFFF;
-  --bg-surface-2:    #F5F4F1;
-  --bg-surface-3:    #EDECE8;
+  --bg-primary:    #FAFAF8;
+  --bg-surface:    #FFFFFF;
+  --bg-surface-2:  #F5F4F1;
+  --bg-surface-3:  #EDECE8;
 
   /* Borders */
-  --border:          #E8E6E1;
-  --border-strong:   #D0CEC8;
+  --lp-border:        #E8E6E1;
+  --lp-border-strong: #D0CEC8;
 
   /* Typography */
   --text-primary:    #111111;
   --text-secondary:  #555552;
   --text-muted:      #9B9994;
-  --text-inverse:    #FFFFFF;
 
-  /* Accents — Cognac Amber */
-  --accent:          #B45309;
-  --accent-dark:     #92400E;
-  --accent-light:    #FEF3C7;
-  --accent-mid:      #D97706;
+  /* Accent — Cognac Amber */
+  --lp-accent:       #B45309;
+  --lp-accent-dark:  #92400E;
+  --lp-accent-light: #FEF3C7;
+  --lp-accent-mid:   #D97706;
 
-  /* Semantic Colors */
-  --profit:          #047857;
-  --profit-bg:       #ECFDF5;
-  --loss:            #B91C1C;
-  --loss-bg:         #FEF2F2;
+  /* Semantic */
+  --lp-profit:     #047857;
+  --lp-profit-bg:  #ECFDF5;
+  --lp-loss:       #B91C1C;
+  --lp-loss-bg:    #FEF2F2;
 
   /* Shadows */
-  --shadow-sm:       0 1px 3px rgba(17,17,11,0.06);
-  --shadow-md:       0 4px 16px rgba(17,17,11,0.08);
-  --shadow-lg:       0 12px 40px rgba(17,17,11,0.1);
+  --shadow-sm:  0 1px 3px rgba(17,17,11,0.06);
+  --shadow-md:  0 4px 16px rgba(17,17,11,0.08);
+  --shadow-lg:  0 12px 40px rgba(17,17,11,0.1);
 
-  /* Fonts */
-  --font-display:    var(--font-instrument-serif), Georgia, serif;
-  --font-body:       var(--font-inter), system-ui, sans-serif;
+  /* Fonts (populated by next/font CSS vars in layout.tsx) */
+  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --font-body:    var(--font-inter), system-ui, sans-serif;
 }
 
-/* Tailwind CSS Theme Token Bridge — points to original DARK dashboard tokens */
-@theme inline {
-  --color-background:    var(--background);
-  --color-foreground:    var(--foreground);
-  --color-muted:         var(--muted);
-  --color-panel:         var(--panel);
-  --color-accent-gold:   var(--accent-gold);
-  --color-accent-amber:  var(--accent-amber);
-  --color-profit:        var(--profit-emerald);
-  --color-loss:          var(--loss-rose);
-  --font-sans:           var(--font-geist-sans);
-  --font-mono:           var(--font-geist-mono);
-}
-
-/* ─── Reset & Base ─── */
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-html {
-  scroll-behavior: smooth;
-  font-size: 16px;
-}
-
-html, body {
-  height: 100%;
-}
-
-body {
-  /* No global background override — layout.tsx className handles this.     */
-  /* Landing page sections set their own bg via inline styles.               */
-  font-size: 1rem;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
-}
-
-/* ─── Selection ─── */
-::selection {
-  background: rgba(180, 83, 9, 0.15);
-  color: var(--accent-dark);
-}
-
-/* ─── Scrollbar ─── */
-*::-webkit-scrollbar         { width: 5px; height: 5px; }
-*::-webkit-scrollbar-track   { background: var(--bg-surface-2); }
-*::-webkit-scrollbar-thumb   { background: var(--border-strong); border-radius: 999px; }
-*::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
-
-/* ─────────────────────────────────────────
-   TYPOGRAPHY UTILITIES
-───────────────────────────────────────── */
-
-.font-display { font-family: var(--font-display); }
-.font-body    { font-family: var(--font-body); }
-.font-mono    { font-family: var(--font-mono); }
-
-/* ─────────────────────────────────────────
-   CARD UTILITIES (Clean Editorial)
-───────────────────────────────────────── */
-
-/* Base clean card — white bg, warm border, soft shadow */
-.card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-}
-.card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-md);
-}
-
-/* Interactive card — lifts on hover */
-.card-interactive {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.card-interactive:hover {
-  border-color: var(--accent);
-  box-shadow: 0 8px 32px rgba(180, 83, 9, 0.1);
-  transform: translateY(-2px);
-}
-
-/* Surface alternate — parchment bg */
-.card-surface-2 {
-  background: var(--bg-surface-2);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-
-/* Profit card */
-.card-profit {
-  background: var(--profit-bg);
-  border: 1px solid rgba(4, 120, 87, 0.2);
-  border-radius: 16px;
-}
-
-/* Loss card */
-.card-loss {
-  background: var(--loss-bg);
-  border: 1px solid rgba(185, 28, 28, 0.2);
-  border-radius: 16px;
-}
-
-/* ─────────────────────────────────────────
-   BADGE / CHIP UTILITIES
-───────────────────────────────────────── */
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-family: var(--font-body);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  border-radius: 999px;
-  padding: 0.25rem 0.75rem;
-}
-.badge-amber {
-  background: var(--accent-light);
-  color: var(--accent);
-  border: 1px solid rgba(180, 83, 9, 0.2);
-}
-.badge-green {
-  background: var(--profit-bg);
-  color: var(--profit);
-  border: 1px solid rgba(4, 120, 87, 0.2);
-}
-.badge-red {
-  background: var(--loss-bg);
-  color: var(--loss);
-  border: 1px solid rgba(185, 28, 28, 0.2);
-}
-.badge-neutral {
-  background: var(--bg-surface-2);
-  color: var(--text-secondary);
-  border: 1px solid var(--border);
-}
-
-/* ─────────────────────────────────────────
-   BUTTON UTILITIES
-───────────────────────────────────────── */
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  padding: 0.75rem 1.75rem;
-  background: var(--accent);
-  color: #ffffff;
-  border: none;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 3px rgba(180, 83, 9, 0.3);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.btn-primary:hover {
-  background: var(--accent-dark);
-  box-shadow: 0 4px 16px rgba(180, 83, 9, 0.3);
-  transform: translateY(-1px);
-}
-.btn-primary:active { transform: translateY(0); }
-
-.btn-outline {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  padding: 0.75rem 1.75rem;
-  background: transparent;
-  color: var(--text-primary);
-  border: 1.5px solid var(--border-strong);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.btn-outline:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-light);
-}
-
-/* ─────────────────────────────────────────
-   SECTION UTILITIES
-───────────────────────────────────────── */
-
-.section-cream { background: var(--bg-primary); }
-.section-white { background: var(--bg-surface); }
-.section-parchment { background: var(--bg-surface-2); }
-
-/* ─────────────────────────────────────────
-   ANIMATIONS — Purposeful, Minimal
-───────────────────────────────────────── */
-
-@keyframes fade-in-up {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-in-up {
-  animation: fade-in-up 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
-@keyframes fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-.animate-fade-in {
-  animation: fade-in 0.4s ease both;
-}
-
+/* Landing page animations */
 @keyframes ticker-scroll {
   from { transform: translateX(0); }
   to   { transform: translateX(-50%); }
@@ -313,21 +317,79 @@ body {
   animation: subtle-pulse 2.5s ease-in-out infinite;
 }
 
-/* ─────────────────────────────────────────
-   DIVIDER
-───────────────────────────────────────── */
-.divider {
-  height: 1px;
-  background: var(--border);
-  border: none;
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in-up {
+  animation: fade-in-up 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
-/* ─────────────────────────────────────────
-   ACCESSIBILITY — Reduced Motion
-───────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+/* Landing page button utilities */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 0.75rem 1.75rem;
+  background: var(--lp-accent);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(180,83,9,0.3);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn-primary:hover {
+  background: var(--lp-accent-dark);
+  box-shadow: 0 4px 16px rgba(180,83,9,0.3);
+  transform: translateY(-1px);
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 0.75rem 1.75rem;
+  background: transparent;
+  color: var(--text-primary);
+  border: 1.5px solid var(--lp-border-strong);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn-outline:hover {
+  border-color: var(--lp-accent);
+  color: var(--lp-accent);
+  background: var(--lp-accent-light);
+}
+
+/* Landing page badge utility */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+}
+.badge-amber {
+  background: var(--lp-accent-light);
+  color: var(--lp-accent);
+  border: 1px solid rgba(180,83,9,0.2);
 }

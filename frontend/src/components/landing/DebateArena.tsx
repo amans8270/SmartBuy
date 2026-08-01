@@ -9,8 +9,8 @@ const SCENARIOS = {
     description: "NIFTY 24,450 CE — Thursday Expiry Breakout",
     governorVerdict: "APPROVED",
     governorConfidence: 84.5,
-    verdictColor: "var(--profit)",
-    verdictBg: "var(--profit-bg)",
+    verdictColor: "var(--lp-profit)",
+    verdictBg: "var(--lp-profit-bg)",
     bull: {
       confidence: 92,
       stance: "STRONG BUY",
@@ -51,8 +51,8 @@ const SCENARIOS = {
     description: "NIFTY 24,550 CE — Suspected Bull Trap",
     governorVerdict: "REJECTED",
     governorConfidence: 42.0,
-    verdictColor: "var(--loss)",
-    verdictBg: "var(--loss-bg)",
+    verdictColor: "var(--lp-loss)",
+    verdictBg: "var(--lp-loss-bg)",
     bull: {
       confidence: 58,
       stance: "WEAK BUY",
@@ -138,7 +138,7 @@ export function DebateArena() {
               }}
             >
               The Bull vs. Bear{" "}
-              <em style={{ fontStyle: "italic", color: "var(--accent)" }}>
+              <em style={{ fontStyle: "italic", color: "var(--lp-accent)" }}>
                 Debate Engine
               </em>
             </h2>
@@ -161,7 +161,7 @@ export function DebateArena() {
             style={{
               display: "inline-flex",
               background: "var(--bg-surface-2)",
-              border: "1px solid var(--border)",
+              border: "1px solid var(--lp-border)",
               borderRadius: "12px",
               padding: "4px",
               gap: "4px",
@@ -184,8 +184,8 @@ export function DebateArena() {
                   background:
                     scenario === key
                       ? key === "approved"
-                        ? "var(--profit)"
-                        : "var(--loss)"
+                        ? "var(--lp-profit)"
+                        : "var(--lp-loss)"
                       : "transparent",
                   color: scenario === key ? "#fff" : "var(--text-secondary)",
                   boxShadow:
@@ -207,7 +207,7 @@ export function DebateArena() {
             marginBottom: "24px",
             padding: "12px 16px",
             background: "var(--bg-surface-2)",
-            border: "1px solid var(--border)",
+            border: "1px solid var(--lp-border)",
             borderRadius: "10px",
           }}
         >
@@ -227,7 +227,7 @@ export function DebateArena() {
             style={{
               width: "1px",
               height: "14px",
-              background: "var(--border-strong)",
+              background: "var(--lp-border-strong)",
             }}
           />
           <span
@@ -273,36 +273,36 @@ export function DebateArena() {
         >
           {/* 1. Bull Case */}
           <DebateCard
-            accentColor="var(--profit)"
-            accentBg="var(--profit-bg)"
+            accentColor="var(--lp-profit)"
+            accentBg="var(--lp-profit-bg)"
             borderColor="rgba(4,120,87,0.3)"
             label="Bull Case Agent"
             sublabel="Builds maximum upside thesis"
             confidencePct={data.bull.confidence}
-            confidenceColor="var(--profit)"
+            confidenceColor="var(--lp-profit)"
             stance={data.bull.stance}
-            stanceColor="var(--profit)"
-            stanceBg="var(--profit-bg)"
+            stanceColor="var(--lp-profit)"
+            stanceBg="var(--lp-profit-bg)"
             summary={data.bull.summary}
             points={data.bull.points}
-            pointDot="var(--profit)"
+            pointDot="var(--lp-profit)"
           />
 
           {/* 2. Bear Case */}
           <DebateCard
-            accentColor="var(--loss)"
-            accentBg="var(--loss-bg)"
+            accentColor="var(--lp-loss)"
+            accentBg="var(--lp-loss-bg)"
             borderColor="rgba(185,28,28,0.3)"
             label="Bear Case Agent"
             sublabel="Searches for traps & weaknesses"
             confidencePct={data.bear.confidence}
-            confidenceColor="var(--loss)"
+            confidenceColor="var(--lp-loss)"
             stance={data.bear.stance}
-            stanceColor="var(--loss)"
-            stanceBg="var(--loss-bg)"
+            stanceColor="var(--lp-loss)"
+            stanceBg="var(--lp-loss-bg)"
             summary={data.bear.summary}
             points={data.bear.points}
-            pointDot="var(--loss)"
+            pointDot="var(--lp-loss)"
           />
 
           {/* 3. Risk Auditor */}
@@ -518,8 +518,8 @@ function RiskAuditorCard({
 }: {
   data: (typeof SCENARIOS)["approved"]["risk"];
 }) {
-  const accentColor = data.passed ? "var(--accent)" : "var(--loss)";
-  const accentBg = data.passed ? "var(--accent-light)" : "var(--loss-bg)";
+  const accentColor = data.passed ? "var(--lp-accent)" : "var(--lp-loss)";
+  const accentBg = data.passed ? "var(--lp-accent-light)" : "var(--lp-loss-bg)";
   const borderColor = data.passed
     ? "rgba(180,83,9,0.25)"
     : "rgba(185,28,28,0.3)";
@@ -577,7 +577,7 @@ function RiskAuditorCard({
               justifyContent: "space-between",
               padding: "10px 12px",
               borderRadius: "9px",
-              background: item.ok ? "var(--profit-bg)" : "var(--loss-bg)",
+              background: item.ok ? "var(--lp-profit-bg)" : "var(--lp-loss-bg)",
               border: `1px solid ${item.ok ? "rgba(4,120,87,0.15)" : "rgba(185,28,28,0.15)"}`,
               gap: "12px",
             }}
@@ -605,7 +605,7 @@ function RiskAuditorCard({
                   fontFamily: "var(--font-mono)",
                   fontSize: "11px",
                   fontWeight: 500,
-                  color: item.ok ? "var(--profit)" : "var(--loss)",
+                  color: item.ok ? "var(--lp-profit)" : "var(--lp-loss)",
                   textAlign: "right",
                 }}
               >
@@ -616,7 +616,7 @@ function RiskAuditorCard({
                   width: "16px",
                   height: "16px",
                   borderRadius: "50%",
-                  background: item.ok ? "var(--profit)" : "var(--loss)",
+                  background: item.ok ? "var(--lp-profit)" : "var(--lp-loss)",
                   color: "#fff",
                   display: "inline-flex",
                   alignItems: "center",

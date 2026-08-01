@@ -31,7 +31,7 @@ export function Navbar() {
         zIndex: 50,
         backgroundColor: "var(--bg-surface)",
         borderBottom: scrolled
-          ? "1px solid var(--border)"
+          ? "1px solid var(--lp-border)"
           : "1px solid transparent",
         boxShadow: scrolled
           ? "0 1px 12px rgba(17,17,11,0.07)"
@@ -117,10 +117,10 @@ export function Navbar() {
                 fontWeight: 600,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
-                color: "var(--accent)",
+                color: "var(--lp-accent)",
                 padding: "2px 6px",
                 borderRadius: "4px",
-                background: "var(--accent-light)",
+                background: "var(--lp-accent-light)",
                 border: "1px solid rgba(180,83,9,0.18)",
                 verticalAlign: "middle",
               }}
@@ -195,12 +195,12 @@ export function Navbar() {
                 gap: "6px",
                 padding: "4px 10px",
                 borderRadius: "999px",
-                background: "var(--profit-bg)",
+                background: "var(--lp-profit-bg)",
                 border: "1px solid rgba(4,120,87,0.2)",
                 fontFamily: "var(--font-body)",
                 fontSize: "11px",
                 fontWeight: 600,
-                color: "var(--profit)",
+                color: "var(--lp-profit)",
                 letterSpacing: "0.02em",
                 whiteSpace: "nowrap",
               }}
@@ -212,7 +212,7 @@ export function Navbar() {
                   width: "6px",
                   height: "6px",
                   borderRadius: "50%",
-                  backgroundColor: "var(--profit)",
+                  backgroundColor: "var(--lp-profit)",
                   flexShrink: 0,
                 }}
               />
@@ -261,14 +261,14 @@ export function Navbar() {
               textDecoration: "none",
               padding: "8px 18px",
               borderRadius: "9px",
-              background: "var(--accent)",
+              background: "var(--lp-accent)",
               boxShadow: "0 1px 4px rgba(180,83,9,0.25)",
               transition: "background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease",
               whiteSpace: "nowrap",
             }}
             onMouseEnter={(e) => {
               (e.currentTarget as HTMLAnchorElement).style.background =
-                "var(--accent-dark)";
+                "var(--lp-accent-dark)";
               (e.currentTarget as HTMLAnchorElement).style.boxShadow =
                 "0 4px 14px rgba(180,83,9,0.32)";
               (e.currentTarget as HTMLAnchorElement).style.transform =
@@ -276,7 +276,7 @@ export function Navbar() {
             }}
             onMouseLeave={(e) => {
               (e.currentTarget as HTMLAnchorElement).style.background =
-                "var(--accent)";
+                "var(--lp-accent)";
               (e.currentTarget as HTMLAnchorElement).style.boxShadow =
                 "0 1px 4px rgba(180,83,9,0.25)";
               (e.currentTarget as HTMLAnchorElement).style.transform =
@@ -314,7 +314,7 @@ export function Navbar() {
               width: "36px",
               height: "36px",
               background: "transparent",
-              border: "1px solid var(--border)",
+              border: "1px solid var(--lp-border)",
               borderRadius: "8px",
               cursor: "pointer",
               padding: "8px",
@@ -357,7 +357,7 @@ export function Navbar() {
         <div
           style={{
             backgroundColor: "var(--bg-surface)",
-            borderTop: "1px solid var(--border)",
+            borderTop: "1px solid var(--lp-border)",
             padding: "16px 24px 20px",
           }}
           className="md:hidden"
@@ -388,7 +388,7 @@ export function Navbar() {
                 {link.label}
               </a>
             ))}
-            <div style={{ height: "1px", background: "var(--border)", margin: "8px 0" }} />
+            <div style={{ height: "1px", background: "var(--lp-border)", margin: "8px 0" }} />
             <a
               href="/login"
               style={{
@@ -417,7 +417,7 @@ export function Navbar() {
                 textDecoration: "none",
                 padding: "12px",
                 borderRadius: "9px",
-                background: "var(--accent)",
+                background: "var(--lp-accent)",
                 marginTop: "4px",
               }}
             >

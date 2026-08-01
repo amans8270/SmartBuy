@@ -131,7 +131,7 @@ function TradeRow({
         alignItems: "center",
         justifyContent: "space-between",
         padding: "10px 0",
-        borderBottom: "1px solid var(--border)",
+        borderBottom: "1px solid var(--lp-border)",
       }}
     >
       <div>
@@ -163,7 +163,7 @@ function TradeRow({
             fontFamily: "var(--font-mono)",
             fontSize: "13px",
             fontWeight: 700,
-            color: positive ? "var(--profit)" : "var(--loss)",
+            color: positive ? "var(--lp-profit)" : "var(--lp-loss)",
           }}
         >
           {positive ? "+" : ""}
@@ -173,7 +173,7 @@ function TradeRow({
           style={{
             fontFamily: "var(--font-mono)",
             fontSize: "10.5px",
-            color: positive ? "var(--profit)" : "var(--loss)",
+            color: positive ? "var(--lp-profit)" : "var(--lp-loss)",
             marginTop: "2px",
           }}
         >
@@ -195,7 +195,7 @@ function PaperTradingMockup() {
     <div
       style={{
         background: "var(--bg-surface)",
-        border: "1px solid var(--border)",
+        border: "1px solid var(--lp-border)",
         borderRadius: "20px",
         boxShadow: "var(--shadow-lg)",
         overflow: "hidden",
@@ -207,7 +207,7 @@ function PaperTradingMockup() {
       <div
         style={{
           background: "var(--bg-surface-2)",
-          borderBottom: "1px solid var(--border)",
+          borderBottom: "1px solid var(--lp-border)",
           padding: "10px 16px",
           display: "flex",
           alignItems: "center",
@@ -222,7 +222,7 @@ function PaperTradingMockup() {
             flex: 1,
             height: "22px",
             background: "var(--bg-surface)",
-            border: "1px solid var(--border)",
+            border: "1px solid var(--lp-border)",
             borderRadius: "6px",
             marginLeft: "8px",
             display: "flex",
@@ -284,7 +284,7 @@ function PaperTradingMockup() {
                 marginTop: "3px",
               }}
             >
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 600, color: "var(--profit)" }}>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 600, color: "var(--lp-profit)" }}>
                 ▲ +₹1,48,320 (+14.83%)
               </span>
               <span style={{ fontFamily: "var(--font-body)", fontSize: "11px", color: "var(--text-muted)" }}>
@@ -298,15 +298,15 @@ function PaperTradingMockup() {
             style={{
               padding: "6px 12px",
               borderRadius: "999px",
-              background: "var(--profit-bg)",
+              background: "var(--lp-profit-bg)",
               border: "1px solid rgba(4,120,87,0.2)",
               display: "flex",
               alignItems: "center",
               gap: "5px",
             }}
           >
-            <span className="animate-subtle-pulse" style={{ width: "6px", height: "6px", borderRadius: "50%", background: "var(--profit)", display: "inline-block" }} />
-            <span style={{ fontFamily: "var(--font-body)", fontSize: "11px", fontWeight: 700, color: "var(--profit)" }}>
+            <span className="animate-subtle-pulse" style={{ width: "6px", height: "6px", borderRadius: "50%", background: "var(--lp-profit)", display: "inline-block" }} />
+            <span style={{ fontFamily: "var(--font-body)", fontSize: "11px", fontWeight: 700, color: "var(--lp-profit)" }}>
               Paper Mode
             </span>
           </div>
@@ -314,11 +314,11 @@ function PaperTradingMockup() {
 
         {/* Equity chart */}
         <div style={{ margin: "0 -4px 4px" }}>
-          <Sparkline points={equityCurve} color="var(--profit)" width={468} height={60} />
+          <Sparkline points={equityCurve} color="var(--lp-profit)" width={468} height={60} />
         </div>
 
         {/* Tabs */}
-        <div style={{ display: "flex", gap: "0", borderBottom: "1px solid var(--border)" }}>
+        <div style={{ display: "flex", gap: "0", borderBottom: "1px solid var(--lp-border)" }}>
           {(["overview", "trades"] as const).map((t) => (
             <button
               key={t}
@@ -328,10 +328,10 @@ function PaperTradingMockup() {
                 fontFamily: "var(--font-body)",
                 fontSize: "12.5px",
                 fontWeight: 600,
-                color: tab === t ? "var(--accent)" : "var(--text-muted)",
+                color: tab === t ? "var(--lp-accent)" : "var(--text-muted)",
                 background: "transparent",
                 border: "none",
-                borderBottom: `2px solid ${tab === t ? "var(--accent)" : "transparent"}`,
+                borderBottom: `2px solid ${tab === t ? "var(--lp-accent)" : "transparent"}`,
                 cursor: "pointer",
                 transition: "all 0.15s ease",
                 textTransform: "capitalize",
@@ -350,9 +350,9 @@ function PaperTradingMockup() {
             {/* Stat grid */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
               {[
-                { label: "Win Rate", value: "78.4%", sub: "89 of 114 trades", color: "var(--profit)", sparkData: [55,62,68,71,74,76,77,78,78,78] },
-                { label: "Avg R:R",  value: "1 : 2.6", sub: "per closed trade", color: "var(--accent)",  sparkData: [1.8,2.1,2.3,2.4,2.5,2.6,2.6,2.7,2.6,2.6] },
-                { label: "Max DD",   value: "−4.2%",  sub: "peak drawdown",   color: "var(--loss)",    sparkData: [2,3,4,4,4.2,3.8,3.5,3.9,4.2,4.2] },
+                { label: "Win Rate", value: "78.4%", sub: "89 of 114 trades", color: "var(--lp-profit)", sparkData: [55,62,68,71,74,76,77,78,78,78] },
+                { label: "Avg R:R",  value: "1 : 2.6", sub: "per closed trade", color: "var(--lp-accent)",  sparkData: [1.8,2.1,2.3,2.4,2.5,2.6,2.6,2.7,2.6,2.6] },
+                { label: "Max DD",   value: "−4.2%",  sub: "peak drawdown",   color: "var(--lp-loss)",    sparkData: [2,3,4,4,4.2,3.8,3.5,3.9,4.2,4.2] },
                 { label: "Sharpe",   value: "2.34",   sub: "annual Sharpe",   color: "var(--text-primary)", sparkData: [1.2,1.5,1.8,1.9,2,2.1,2.2,2.3,2.34,2.34] },
               ].map((s) => (
                 <div
@@ -360,7 +360,7 @@ function PaperTradingMockup() {
                   style={{
                     padding: "12px",
                     background: "var(--bg-surface-2)",
-                    border: "1px solid var(--border)",
+                    border: "1px solid var(--lp-border)",
                     borderRadius: "12px",
                   }}
                 >
@@ -378,16 +378,16 @@ function PaperTradingMockup() {
             </div>
 
             {/* Daily P&L sparkline strip */}
-            <div style={{ padding: "12px", background: "var(--bg-surface-2)", border: "1px solid var(--border)", borderRadius: "12px" }}>
+            <div style={{ padding: "12px", background: "var(--bg-surface-2)", border: "1px solid var(--lp-border)", borderRadius: "12px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                 <span style={{ fontFamily: "var(--font-body)", fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                   Daily P&L (last 18 sessions)
                 </span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 600, color: "var(--profit)" }}>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 600, color: "var(--lp-profit)" }}>
                   +₹14,832 today
                 </span>
               </div>
-              <Sparkline points={dailyPnl} color="var(--accent)" width={420} height={44} />
+              <Sparkline points={dailyPnl} color="var(--lp-accent)" width={420} height={44} />
             </div>
           </div>
         ) : (
@@ -449,7 +449,7 @@ export function PaperTradingSection() {
               }}
             >
               Trade without risk.{" "}
-              <em style={{ fontStyle: "italic", color: "var(--accent)" }}>
+              <em style={{ fontStyle: "italic", color: "var(--lp-accent)" }}>
                 Learn without loss.
               </em>
             </h2>
@@ -476,12 +476,12 @@ export function PaperTradingSection() {
                       width: "38px",
                       height: "38px",
                       borderRadius: "10px",
-                      background: "var(--accent-light)",
+                      background: "var(--lp-accent-light)",
                       border: "1px solid rgba(180,83,9,0.18)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      color: "var(--accent)",
+                      color: "var(--lp-accent)",
                       flexShrink: 0,
                     }}
                   >

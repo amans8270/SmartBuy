@@ -105,9 +105,9 @@ function TickItem({ tick }: { tick: IndexTick }) {
           fontSize: "10.5px",
           fontWeight: 600,
           color: isUp
-            ? "var(--profit)"
+            ? "var(--lp-profit)"
             : isDown
-            ? "var(--loss)"
+            ? "var(--lp-loss)"
             : "var(--text-muted)",
           whiteSpace: "nowrap",
         }}
@@ -128,7 +128,7 @@ function TickItem({ tick }: { tick: IndexTick }) {
           width: "3px",
           height: "3px",
           borderRadius: "50%",
-          backgroundColor: "var(--border-strong)",
+          backgroundColor: "var(--lp-border-strong)",
           display: "inline-block",
           flexShrink: 0,
         }}
@@ -150,7 +150,7 @@ export function TickerBar() {
         width: "100%",
         height: "36px",
         backgroundColor: "var(--bg-surface)",
-        borderBottom: "1px solid var(--border)",
+        borderBottom: "1px solid var(--lp-border)",
         display: "flex",
         alignItems: "center",
         overflow: "hidden",
@@ -167,7 +167,7 @@ export function TickerBar() {
           alignItems: "center",
           gap: "6px",
           padding: "0 16px",
-          borderRight: "1px solid var(--border)",
+          borderRight: "1px solid var(--lp-border)",
           flexShrink: 0,
           height: "100%",
         }}
@@ -178,7 +178,7 @@ export function TickerBar() {
             width: "6px",
             height: "6px",
             borderRadius: "50%",
-            backgroundColor: "var(--profit)",
+            backgroundColor: "var(--lp-profit)",
             display: "inline-block",
           }}
         />
@@ -187,7 +187,7 @@ export function TickerBar() {
             fontFamily: "var(--font-body)",
             fontSize: "10px",
             fontWeight: 700,
-            color: "var(--profit)",
+            color: "var(--lp-profit)",
             letterSpacing: "0.06em",
             textTransform: "uppercase",
             whiteSpace: "nowrap",

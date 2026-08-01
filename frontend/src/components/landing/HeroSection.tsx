@@ -117,7 +117,7 @@ function TrustPill({
         flexDirection: "column",
         gap: "2px",
         padding: "14px 20px",
-        borderRight: "1px solid var(--border)",
+        borderRight: "1px solid var(--lp-border)",
       }}
     >
       <span
@@ -245,7 +245,7 @@ export function HeroSection() {
               gap: "8px",
               padding: "5px 14px 5px 10px",
               borderRadius: "999px",
-              background: "var(--accent-light)",
+              background: "var(--lp-accent-light)",
               border: "1px solid rgba(180,83,9,0.2)",
               marginBottom: "28px",
             }}
@@ -256,7 +256,7 @@ export function HeroSection() {
                 width: "7px",
                 height: "7px",
                 borderRadius: "50%",
-                backgroundColor: "var(--accent)",
+                backgroundColor: "var(--lp-accent)",
                 flexShrink: 0,
               }}
             />
@@ -265,7 +265,7 @@ export function HeroSection() {
                 fontFamily: "var(--font-body)",
                 fontSize: "12px",
                 fontWeight: 600,
-                color: "var(--accent)",
+                color: "var(--lp-accent)",
                 letterSpacing: "0.03em",
               }}
             >
@@ -290,7 +290,7 @@ export function HeroSection() {
             <em
               style={{
                 fontStyle: "italic",
-                color: "var(--accent)",
+                color: "var(--lp-accent)",
               }}
             >
               for Options Trading
@@ -382,7 +382,7 @@ export function HeroSection() {
             flexWrap: "wrap",
             alignItems: "stretch",
             background: "var(--bg-surface)",
-            border: "1px solid var(--border)",
+            border: "1px solid var(--lp-border)",
             borderRadius: "14px",
             boxShadow: "var(--shadow-sm)",
             overflow: "hidden",
@@ -391,12 +391,12 @@ export function HeroSection() {
           <TrustPill
             value="14"
             label="Specialized AI Agents"
-            color="var(--accent)"
+            color="var(--lp-accent)"
           />
           <TrustPill
             value="78.4%"
             label="Paper Trading Win-Rate"
-            color="var(--profit)"
+            color="var(--lp-profit)"
           />
           <TrustPill
             value="1 : 2.6"
@@ -416,7 +416,7 @@ export function HeroSection() {
                 fontFamily: "var(--font-mono)",
                 fontSize: "20px",
                 fontWeight: 600,
-                color: "var(--profit)",
+                color: "var(--lp-profit)",
                 letterSpacing: "-0.02em",
                 lineHeight: 1,
               }}

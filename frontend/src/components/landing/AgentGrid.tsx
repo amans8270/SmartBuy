@@ -15,9 +15,9 @@ const CATEGORIES = [
 
 /* ─── Category → accent color ─── */
 const CATEGORY_STYLE: Record<string, { dot: string; badge: string; badgeText: string }> = {
-  research:   { dot: "var(--accent)",  badge: "var(--accent-light)",  badgeText: "var(--accent)"  },
+  research:   { dot: "var(--lp-accent)",  badge: "var(--lp-accent-light)",  badgeText: "var(--lp-accent)"  },
   debate:     { dot: "#7C3AED",        badge: "#EDE9FE",              badgeText: "#7C3AED"        },
-  governance: { dot: "var(--profit)",  badge: "var(--profit-bg)",     badgeText: "var(--profit)"  },
+  governance: { dot: "var(--lp-profit)",  badge: "var(--lp-profit-bg)",     badgeText: "var(--lp-profit)"  },
   coaching:   { dot: "#0284C7",        badge: "#E0F2FE",              badgeText: "#0284C7"        },
 };
 
@@ -41,7 +41,7 @@ function AgentCard({
         width: "100%",
         textAlign: "left",
         background: "var(--bg-surface)",
-        border: "1px solid var(--border)",
+        border: "1px solid var(--lp-border)",
         borderRadius: "16px",
         padding: "22px",
         cursor: "pointer",
@@ -58,7 +58,7 @@ function AgentCard({
       }}
       onMouseLeave={(e) => {
         const el = e.currentTarget;
-        el.style.borderColor = "var(--border)";
+        el.style.borderColor = "var(--lp-border)";
         el.style.boxShadow = "var(--shadow-sm)";
         el.style.transform = "translateY(0)";
       }}
@@ -181,7 +181,7 @@ function AgentCard({
           alignItems: "center",
           justifyContent: "space-between",
           paddingTop: "12px",
-          borderTop: "1px solid var(--border)",
+          borderTop: "1px solid var(--lp-border)",
           marginTop: "auto",
         }}
       >
@@ -194,7 +194,7 @@ function AgentCard({
             background: "var(--bg-surface-2)",
             padding: "3px 8px",
             borderRadius: "6px",
-            border: "1px solid var(--border)",
+            border: "1px solid var(--lp-border)",
           }}
         >
           {agent.metrics[0]}
@@ -207,7 +207,7 @@ function AgentCard({
               width: "6px",
               height: "6px",
               borderRadius: "50%",
-              background: "var(--profit)",
+              background: "var(--lp-profit)",
               display: "inline-block",
             }}
           />
@@ -216,7 +216,7 @@ function AgentCard({
               fontFamily: "var(--font-mono)",
               fontSize: "12px",
               fontWeight: 600,
-              color: "var(--profit)",
+              color: "var(--lp-profit)",
             }}
           >
             {agent.accuracy}% acc.
@@ -260,7 +260,7 @@ function AgentDrawer({
           bottom: 0,
           width: "min(480px, 100vw)",
           background: "var(--bg-surface)",
-          borderLeft: "1px solid var(--border)",
+          borderLeft: "1px solid var(--lp-border)",
           zIndex: 99,
           display: "flex",
           flexDirection: "column",
@@ -275,7 +275,7 @@ function AgentDrawer({
             alignItems: "flex-start",
             justifyContent: "space-between",
             padding: "24px 24px 20px",
-            borderBottom: "1px solid var(--border)",
+            borderBottom: "1px solid var(--lp-border)",
             position: "sticky",
             top: 0,
             background: "var(--bg-surface)",
@@ -348,7 +348,7 @@ function AgentDrawer({
               height: "34px",
               borderRadius: "8px",
               background: "var(--bg-surface-2)",
-              border: "1px solid var(--border)",
+              border: "1px solid var(--lp-border)",
               cursor: "pointer",
               color: "var(--text-secondary)",
               flexShrink: 0,
@@ -393,7 +393,7 @@ function AgentDrawer({
                   style={{
                     width: `${agent.accuracy}%`,
                     height: "100%",
-                    background: "var(--profit)",
+                    background: "var(--lp-profit)",
                     borderRadius: "999px",
                     transition: "width 0.6s ease",
                   }}
@@ -404,7 +404,7 @@ function AgentDrawer({
                   fontFamily: "var(--font-mono)",
                   fontSize: "14px",
                   fontWeight: 600,
-                  color: "var(--profit)",
+                  color: "var(--lp-profit)",
                   flexShrink: 0,
                 }}
               >
@@ -419,7 +419,7 @@ function AgentDrawer({
             <div
               style={{
                 background: "var(--bg-surface-2)",
-                border: "1px solid var(--border)",
+                border: "1px solid var(--lp-border)",
                 borderRadius: "12px",
                 padding: "16px",
                 fontFamily: "var(--font-mono)",
@@ -468,7 +468,7 @@ function AgentDrawer({
                     fontWeight: 500,
                     color: "var(--text-secondary)",
                     background: "var(--bg-surface-2)",
-                    border: "1px solid var(--border)",
+                    border: "1px solid var(--lp-border)",
                     padding: "5px 10px",
                     borderRadius: "8px",
                   }}
@@ -545,7 +545,7 @@ export function AgentGrid() {
             }}
           >
             Meet the 14{" "}
-            <em style={{ fontStyle: "italic", color: "var(--accent)" }}>
+            <em style={{ fontStyle: "italic", color: "var(--lp-accent)" }}>
               AI Specialists
             </em>
           </h2>
@@ -591,8 +591,8 @@ export function AgentGrid() {
                   cursor: "pointer",
                   border: "1.5px solid",
                   transition: "all 0.15s ease",
-                  background: isActive ? "var(--accent)" : "var(--bg-surface)",
-                  borderColor: isActive ? "var(--accent)" : "var(--border)",
+                  background: isActive ? "var(--lp-accent)" : "var(--bg-surface)",
+                  borderColor: isActive ? "var(--lp-accent)" : "var(--lp-border)",
                   color: isActive ? "#fff" : "var(--text-secondary)",
                   boxShadow: isActive ? "0 2px 8px rgba(180,83,9,0.2)" : "none",
                 }}
@@ -650,7 +650,7 @@ export function AgentGrid() {
             onClick={() => setActiveCategory("all")}
             style={{
               fontWeight: 600,
-              color: "var(--accent)",
+              color: "var(--lp-accent)",
               background: "none",
               border: "none",
               cursor: "pointer",

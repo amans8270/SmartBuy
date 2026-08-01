@@ -4,7 +4,7 @@ import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import { AppProviders } from "@/components/providers/app-providers";
 import "./globals.css";
 
-/* ── Dashboard fonts (original — Geist) ── */
+/* ── Dashboard fonts (original — unchanged) ── */
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-/* ── Landing page fonts (editorial cream theme) ── */
+/* ── Landing page fonts (additive only) ── */
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
@@ -41,7 +41,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "SmartBuy · AI Trading OS",
   description:
-    "AI-powered Trading Operating System for Indian options — 14 AI agents, research, adversarial debate, risk constitution, paper trading.",
+    "AI-powered Trading Operating System for Indian options — research, debate, risk, approval, execution.",
 };
 
 export default function RootLayout({
@@ -52,10 +52,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      /* dark class preserved — dashboard/login rely on dark mode Tailwind styles */
       className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} h-full antialiased dark`}
     >
-      {/* body has NO forced background — each page/section sets its own */}
+      {/* Original body classes — dashboard & login depend on these exactly */}
       <body className="min-h-full bg-[var(--background)] text-[var(--foreground)]">
         <AppProviders>{children}</AppProviders>
       </body>

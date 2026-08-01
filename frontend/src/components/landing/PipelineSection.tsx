@@ -113,7 +113,7 @@ export function PipelineSection() {
             }}
           >
             How SmartBuy decides{" "}
-            <em style={{ fontStyle: "italic", color: "var(--accent)" }}>
+            <em style={{ fontStyle: "italic", color: "var(--lp-accent)" }}>
               every trade
             </em>
           </h2>
@@ -164,7 +164,7 @@ export function PipelineSection() {
                       ? "var(--bg-surface)"
                       : "transparent",
                     borderColor: isActive
-                      ? "var(--accent)"
+                      ? "var(--lp-accent)"
                       : "transparent",
                     boxShadow: isActive ? "var(--shadow-md)" : "none",
                   }}
@@ -189,21 +189,21 @@ export function PipelineSection() {
                         alignItems: "center",
                         justifyContent: "center",
                         background: isActive
-                          ? "var(--accent)"
+                          ? "var(--lp-accent)"
                           : isPast
-                          ? "var(--profit-bg)"
+                          ? "var(--lp-profit-bg)"
                           : "var(--bg-surface-3)",
                         border: `1.5px solid ${
                           isActive
-                            ? "var(--accent)"
+                            ? "var(--lp-accent)"
                             : isPast
                             ? "rgba(4,120,87,0.25)"
-                            : "var(--border)"
+                            : "var(--lp-border)"
                         }`,
                         color: isActive
                           ? "#fff"
                           : isPast
-                          ? "var(--profit)"
+                          ? "var(--lp-profit)"
                           : "var(--text-muted)",
                         flexShrink: 0,
                         transition: "all 0.2s ease",
@@ -231,8 +231,8 @@ export function PipelineSection() {
                           width: "2px",
                           height: "18px",
                           background: isPast
-                            ? "var(--profit)"
-                            : "var(--border)",
+                            ? "var(--lp-profit)"
+                            : "var(--lp-border)",
                           borderRadius: "1px",
                           transition: "background 0.3s ease",
                         }}
@@ -255,7 +255,7 @@ export function PipelineSection() {
                           fontFamily: "var(--font-mono)",
                           fontSize: "10px",
                           fontWeight: 600,
-                          color: isActive ? "var(--accent)" : "var(--text-muted)",
+                          color: isActive ? "var(--lp-accent)" : "var(--text-muted)",
                           letterSpacing: "0.07em",
                           textTransform: "uppercase",
                         }}
@@ -269,7 +269,7 @@ export function PipelineSection() {
                             width: "6px",
                             height: "6px",
                             borderRadius: "50%",
-                            background: "var(--accent)",
+                            background: "var(--lp-accent)",
                           }}
                           className="animate-subtle-pulse"
                         />
@@ -314,7 +314,7 @@ export function PipelineSection() {
             <div
               style={{
                 background: "var(--bg-surface)",
-                border: "1px solid var(--border)",
+                border: "1px solid var(--lp-border)",
                 borderRadius: "20px",
                 boxShadow: "var(--shadow-lg)",
                 overflow: "hidden",
@@ -324,8 +324,8 @@ export function PipelineSection() {
               <div
                 style={{
                   height: "4px",
-                  background: `linear-gradient(90deg, var(--accent) 0%, ${
-                    active >= 4 ? "var(--profit)" : "var(--accent)"
+                  background: `linear-gradient(90deg, var(--lp-accent) 0%, ${
+                    active >= 4 ? "var(--lp-profit)" : "var(--lp-accent)"
                   } 100%)`,
                 }}
               />
@@ -345,12 +345,12 @@ export function PipelineSection() {
                       width: "44px",
                       height: "44px",
                       borderRadius: "12px",
-                      background: "var(--accent-light)",
+                      background: "var(--lp-accent-light)",
                       border: "1px solid rgba(180,83,9,0.2)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      color: "var(--accent)",
+                      color: "var(--lp-accent)",
                       flexShrink: 0,
                     }}
                   >
@@ -362,7 +362,7 @@ export function PipelineSection() {
                         fontFamily: "var(--font-mono)",
                         fontSize: "10px",
                         fontWeight: 600,
-                        color: "var(--accent)",
+                        color: "var(--lp-accent)",
                         letterSpacing: "0.08em",
                         textTransform: "uppercase",
                       }}
@@ -419,7 +419,7 @@ export function PipelineSection() {
                     gap: "8px",
                     padding: "9px 16px",
                     borderRadius: "10px",
-                    background: "var(--accent-light)",
+                    background: "var(--lp-accent-light)",
                     border: "1px solid rgba(180,83,9,0.18)",
                     marginBottom: "28px",
                   }}
@@ -429,7 +429,7 @@ export function PipelineSection() {
                       width: "6px",
                       height: "6px",
                       borderRadius: "50%",
-                      background: "var(--accent)",
+                      background: "var(--lp-accent)",
                       flexShrink: 0,
                     }}
                   />
@@ -438,7 +438,7 @@ export function PipelineSection() {
                       fontFamily: "var(--font-mono)",
                       fontSize: "12px",
                       fontWeight: 600,
-                      color: "var(--accent)",
+                      color: "var(--lp-accent)",
                     }}
                   >
                     {STEP_DETAILS[active].metric}
@@ -452,7 +452,7 @@ export function PipelineSection() {
                     alignItems: "center",
                     justifyContent: "space-between",
                     paddingTop: "20px",
-                    borderTop: "1px solid var(--border)",
+                    borderTop: "1px solid var(--lp-border)",
                   }}
                 >
                   <button
@@ -469,7 +469,7 @@ export function PipelineSection() {
                       fontWeight: 600,
                       color: active === 0 ? "var(--text-muted)" : "var(--text-secondary)",
                       background: "transparent",
-                      border: "1px solid var(--border)",
+                      border: "1px solid var(--lp-border)",
                       cursor: active === 0 ? "not-allowed" : "pointer",
                       opacity: active === 0 ? 0.5 : 1,
                       transition: "all 0.15s ease",
@@ -491,7 +491,7 @@ export function PipelineSection() {
                           width: i === active ? "20px" : "7px",
                           height: "7px",
                           borderRadius: "999px",
-                          background: i <= active ? "var(--accent)" : "var(--border-strong)",
+                          background: i <= active ? "var(--lp-accent)" : "var(--lp-border-strong)",
                           border: "none",
                           cursor: "pointer",
                           transition: "all 0.25s ease",
@@ -522,11 +522,11 @@ export function PipelineSection() {
                       background:
                         active === PIPELINE_STEPS.length - 1
                           ? "transparent"
-                          : "var(--accent)",
+                          : "var(--lp-accent)",
                       border: `1px solid ${
                         active === PIPELINE_STEPS.length - 1
-                          ? "var(--border)"
-                          : "var(--accent)"
+                          ? "var(--lp-border)"
+                          : "var(--lp-accent)"
                       }`,
                       cursor:
                         active === PIPELINE_STEPS.length - 1
