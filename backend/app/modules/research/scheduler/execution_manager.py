@@ -24,17 +24,25 @@ class AgentExecutionManager:
     """Manages the pool lifecycle of specialized research agents."""
 
     def __init__(self, llm_client: LLMClient) -> None:
-        self._agents: Dict[str, AbstractResearchAgent] = {
-            "Trend AI": TrendAgent(llm_client),
-            "Momentum AI": MomentumAgent(llm_client),
-            "Price Action AI": PriceActionAgent(llm_client),
-            "Volume AI": VolumeAgent(llm_client),
-            "Options AI": OptionsAgent(llm_client),
-            "Smart Money AI": SmartMoneyAgent(llm_client),
-            "Liquidity AI": LiquidityAgent(llm_client),
-            "Volatility AI": VolatilityAgent(llm_client),
-            "Sentiment AI": SentimentAgent(llm_client),
-        }
+        agent_specs = [
+            ("Trend AI", TrendAgent),
+            ("Momentum AI", MomentumAgent),
+            ("Price Action AI", PriceActionAgent),
+            ("Volume AI", VolumeAgent),
+            ("Options AI", OptionsAgent),
+            ("Smart Money AI", SmartMoneyAgent),
+            ("Liquidity AI", LiquidityAgent),
+            ("Volatility AI", VolatilityAgent),
+            ("Sentiment AI", SentimentAgent),
+        ]
+
+        self._agents: Dict[str, AbstractResearchAgent] = {}
+        for idx, (name, agent_cls) in enumerate(agent_specs):
+            if hasattr(llm_client, "get_scoped_client"):
+                scoped_client = llm_client.get_scoped_client(agent_name=name, offset=idx)
+            else:
+                scoped_client = llm_client
+            self._agents[name] = agent_cls(scoped_client)
 
     def get_agent(self, name: str) -> Optional[AbstractResearchAgent]:
         """Fetch a registered research agent by its name key."""

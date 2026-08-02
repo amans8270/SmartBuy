@@ -18,9 +18,13 @@ class TestSettingsService:
         redis_manager = MagicMock()
         redis_manager.client = redis_client
 
+        db_dict = db_values if db_values is not None else {}
+        async def fake_save_setting(cat, key, wrapped):
+            db_dict[key] = wrapped
+
         repo = MagicMock()
-        repo.get_settings_by_category = AsyncMock(return_value=db_values or {})
-        repo.save_setting = AsyncMock()
+        repo.get_settings_by_category = AsyncMock(side_effect=lambda cat: db_dict)
+        repo.save_setting = AsyncMock(side_effect=fake_save_setting)
         repo.save_audit_log = AsyncMock()
 
         service = SettingsService(redis_manager, repo)
@@ -71,11 +75,33 @@ class TestSettingsService:
         # Verify database save was called only for risk_per_trade_percent
         repo.save_setting.assert_called_once_with("RISK", "risk_per_trade_percent", {"value": 3.0})
         # If we fetch risk settings again, max_daily_loss_percent must remain 5.0
-        repo.get_settings_by_category.return_value = {
-            "max_daily_loss_percent": {"value": 5.0},
-            "risk_per_trade_percent": {"value": 3.0},
-            "max_exposure_percent": {"value": 20.0},
-        }
         risk_settings = await service.get_risk_settings()
         assert risk_settings.risk_per_trade_percent == 3.0
         assert risk_settings.max_daily_loss_percent == 5.0  # unchanged
+
+    @pytest.mark.asyncio
+    async def test_update_ai_settings_hot_reloads_llm_client(self) -> None:
+        db_vals = {}
+        service, repo, redis_client = self._make_mocks(db_vals)
+        mock_llm = MagicMock()
+        mock_llm.update_provider_credentials = MagicMock()
+        service._llm_client = mock_llm
+
+        async def fake_save_setting(cat, key, wrapped):
+            db_vals[key] = wrapped
+
+        repo.save_setting.side_effect = fake_save_setting
+
+        await service.update_category(
+            "AI",
+            {
+                "gemini_api_key": "new_gemini_key",
+                "gemini_model": "gemini-2.0-flash",
+                "groq_api_key": "new_groq_key",
+            },
+        )
+
+        mock_llm.update_provider_credentials.assert_called_once()
+        call_kwargs = mock_llm.update_provider_credentials.call_args[1]
+        assert call_kwargs["gemini_api_key"] == "new_gemini_key"
+        assert call_kwargs["groq_api_key"] == "new_groq_key"

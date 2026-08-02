@@ -142,4 +142,28 @@ class EventMapper:
                 data=data,
             )
 
+        elif event_name in ("LLMFailoverOccurred", "LLMProviderError"):
+            scope = payload.get("scope_name", "AI Model")
+            failed_p = str(payload.get("failed_provider", "Provider")).title()
+            failed_m = str(payload.get("failed_model", ""))
+            err = str(payload.get("error_reason", "Provider error"))
+            new_p = str(payload.get("new_provider", "Fallback")).title()
+            new_m = str(payload.get("new_model", ""))
+
+            title = f"AI Model Error ({scope})"
+            msg = (
+                f"{failed_p} ({failed_m}) failed for {scope}: {err}. "
+                f"Switched to {new_p} ({new_m}). Click to manage LLM API keys in Settings."
+            )
+            data["link"] = "/settings"
+            data["target"] = "settings"
+
+            return Notification(
+                type=NotificationType.SYSTEM_ALERT,
+                title=title,
+                message=truncate(msg, max_len=250),
+                priority=NotificationPriority.HIGH,
+                data=data,
+            )
+
         return None

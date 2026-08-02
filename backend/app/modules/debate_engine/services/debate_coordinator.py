@@ -56,10 +56,14 @@ class DebateCoordinator(EventSubscriber):
         )
         self._repository = debate_repository
         
-        # Stance Agents
-        self._bull_agent = BullCaseAgent(llm_client)
-        self._bear_agent = BearCaseAgent(llm_client)
-        self._risk_agent = RiskCaseAgent(llm_client)
+        # Stance Agents with load-balanced provider starting offsets
+        bull_client = llm_client.get_scoped_client("Bull Case Agent", offset=0) if hasattr(llm_client, "get_scoped_client") else llm_client
+        bear_client = llm_client.get_scoped_client("Bear Case Agent", offset=1) if hasattr(llm_client, "get_scoped_client") else llm_client
+        risk_client = llm_client.get_scoped_client("Risk Case Agent", offset=2) if hasattr(llm_client, "get_scoped_client") else llm_client
+
+        self._bull_agent = BullCaseAgent(bull_client)
+        self._bear_agent = BearCaseAgent(bear_client)
+        self._risk_agent = RiskCaseAgent(risk_client)
 
         # Engines & Validators
         self._counter_evidence_engine = CounterEvidenceEngine()

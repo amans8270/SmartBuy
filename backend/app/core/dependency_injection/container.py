@@ -215,16 +215,45 @@ class Container:
             rabbitmq_manager=self.rabbitmq_manager,
             dead_letter_repository=self.dead_letter_queue_repository,
         )
-        # Wire LLM Client (Google Gemini / Groq fallback or Mock)
-        if settings.llm_gemini_api_key or settings.llm_groq_api_key:
-            from backend.app.shared.interfaces.llm_client import GeminiGroqLLMClient
-            self.llm_client = GeminiGroqLLMClient(
+        # Wire LLM Client (Google Gemini primary, Groq 1st fallback, Vercel AI Gateway 2nd fallback)
+        def _on_llm_failover(
+            scope_name: str,
+            failed_provider: str,
+            failed_model: str,
+            error_reason: str,
+            new_provider: str,
+            new_model: str,
+        ) -> None:
+            import asyncio
+            from backend.app.shared.events.llm import LLMFailoverOccurred
+
+            event = LLMFailoverOccurred(
+                scope_name=scope_name,
+                failed_provider=failed_provider,
+                failed_model=failed_model,
+                error_reason=error_reason,
+                new_provider=new_provider,
+                new_model=new_model,
+            )
+            try:
+                loop = asyncio.get_running_loop()
+                loop.create_task(self.event_publisher.publish(event))
+            except Exception:
+                pass
+
+        if settings.llm_gemini_api_key or settings.llm_groq_api_key or settings.llm_vercel_api_key:
+            from backend.app.shared.interfaces.llm_client import MultiProviderLLMClient
+            self.llm_client = MultiProviderLLMClient(
                 gemini_api_key=settings.llm_gemini_api_key,
                 gemini_model=settings.llm_gemini_model,
                 groq_api_key=settings.llm_groq_api_key,
                 groq_model=settings.llm_groq_model,
+                vercel_api_key=settings.llm_vercel_api_key,
+                vercel_model=settings.llm_vercel_model,
+                vercel_base_url=settings.llm_vercel_base_url,
                 temperature=settings.llm_temperature,
                 max_tokens=settings.llm_max_tokens,
+                on_failover=_on_llm_failover,
             )
         else:
             from backend.app.shared.interfaces.llm_client import MockLLMClient
@@ -771,6 +800,7 @@ class Container:
         self.settings_service = SettingsService(
             redis_manager=self.redis_manager,
             settings_repository=self.settings_repository,
+            llm_client=self.llm_client,
         )
 
         # Phase 11: Strategy Engine

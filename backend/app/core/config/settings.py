@@ -111,11 +111,14 @@ class Settings(BaseSettings):
     # Execution
     execution_monitor_timeout_seconds: float = Field(default=10.0, gt=0)
 
-    # LLM Configuration (Gemini primary, Groq fallback)
+    # LLM Configuration (Gemini primary, Groq 1st fallback, Vercel AI Gateway 2nd fallback)
     llm_gemini_api_key: str = ""
     llm_gemini_model: str = "gemini-2.0-flash"
     llm_groq_api_key: str = ""
     llm_groq_model: str = "llama-3.3-70b-versatile"
+    llm_vercel_api_key: str = ""
+    llm_vercel_model: str = "poolside/laguna-s-2.1-free"
+    llm_vercel_base_url: str = "https://ai-gateway.vercel.sh/v1"
     llm_temperature: float = Field(default=0.3, ge=0, le=2.0)
     llm_max_tokens: int = Field(default=1024, ge=1)
 

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getNotifications,
@@ -45,22 +46,37 @@ export default function NotificationsPage() {
         <EmptyState title="Inbox clear" description="Approvals, fills, and risk events appear here." />
       )}
       <div className="space-y-2">
-        {(list.data ?? []).map((n) => (
-          <Panel key={String(n.id)} className="p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-medium text-white">{n.title}</p>
-                <p className="mt-1 text-sm text-[var(--muted)]">{n.message}</p>
-                <p className="mt-2 font-mono text-[10px] text-[var(--muted)]">{n.created_at}</p>
+        {(list.data ?? []).map((n) => {
+          const targetLink =
+            (n.data as Record<string, unknown> | undefined)?.link ??
+            ((n.data as Record<string, unknown> | undefined)?.payload as Record<string, unknown> | undefined)?.link ??
+            (n.message?.includes("Settings") ? "/settings" : undefined);
+
+          return (
+            <Panel key={String(n.id)} className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium text-white">{n.title}</p>
+                  <p className="mt-1 text-sm text-[var(--muted)]">{n.message}</p>
+                  <p className="mt-2 font-mono text-[10px] text-[var(--muted)]">{n.created_at}</p>
+                  {typeof targetLink === "string" && (
+                    <Link
+                      href={targetLink}
+                      className="mt-3 inline-flex items-center text-xs font-semibold text-cyan-400 hover:text-cyan-300 hover:underline"
+                    >
+                      Manage LLM keys in Settings &rarr;
+                    </Link>
+                  )}
+                </div>
+                {!n.read && (
+                  <Button size="sm" variant="ghost" onClick={() => markOne.mutate(String(n.id))}>
+                    Mark read
+                  </Button>
+                )}
               </div>
-              {!n.read && (
-                <Button size="sm" variant="ghost" onClick={() => markOne.mutate(String(n.id))}>
-                  Mark read
-                </Button>
-              )}
-            </div>
-          </Panel>
-        ))}
+            </Panel>
+          );
+        })}
       </div>
     </ModulePage>
   );

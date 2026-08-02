@@ -23,6 +23,7 @@ from backend.app.shared.events.execution import ExecutionCompleted
 from backend.app.shared.events.position import PositionClosed, PositionOpened, StopLossMoved
 from backend.app.shared.events.risk import RiskRejected
 from backend.app.shared.events.strategy import SignalDetected
+from backend.app.shared.events.llm import LLMFailoverOccurred
 
 logger = structlog.get_logger(__name__)
 
@@ -98,6 +99,10 @@ class NotificationService(EventSubscriber):
 
     @handle(RiskRejected)
     async def on_risk_rejected(self, event: RiskRejected) -> None:
+        await self._handle_event(event)
+
+    @handle(LLMFailoverOccurred)
+    async def on_llm_failover_occurred(self, event: LLMFailoverOccurred) -> None:
         await self._handle_event(event)
 
     # Database query wrappers

@@ -28,6 +28,7 @@ from backend.app.modules.research.services.research_coordinator import AIOrchest
 def mock_llm() -> MagicMock:
     llm = MagicMock()
     llm.complete = AsyncMock(return_value="Strong bullish trend signs detected in derivatives PCR open interest.")
+    llm.get_scoped_client = MagicMock(return_value=llm)
     return llm
 
 

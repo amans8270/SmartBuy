@@ -21,9 +21,11 @@ class SettingsService:
         self,
         redis_manager: RedisManager,
         settings_repository: SettingsRepository,
+        llm_client: Any | None = None,
     ) -> None:
         self._redis_manager = redis_manager
         self._repository = settings_repository
+        self._llm_client = llm_client
 
     def _get_schema_class(self, category: str):
         cat_upper = category.upper()
@@ -153,3 +155,15 @@ class SettingsService:
         # Invalidate Redis cache
         await redis_client.delete(f"settings:category:{cat_upper}")
         logger.info("settings_updated", category=cat_upper, updated_keys=list(new_values.keys()))
+
+        if cat_upper == "AI" and self._llm_client and hasattr(self._llm_client, "update_provider_credentials"):
+            ai_settings = await self.get_ai_settings()
+            self._llm_client.update_provider_credentials(
+                gemini_api_key=ai_settings.gemini_api_key or None,
+                gemini_model=ai_settings.gemini_model,
+                groq_api_key=ai_settings.groq_api_key or None,
+                groq_model=ai_settings.groq_model,
+                vercel_api_key=ai_settings.vercel_api_key or None,
+                vercel_model=ai_settings.vercel_model,
+                vercel_base_url=ai_settings.vercel_base_url,
+            )
