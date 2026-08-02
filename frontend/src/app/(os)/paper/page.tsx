@@ -1,8 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import {
+  AlertTriangle,
+  Play,
+  RefreshCw,
+  Square,
+} from "lucide-react";
 import {
   getPaperAccount,
   getPaperHistory,
@@ -16,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { useEngineStore } from "@/stores/engine-store";
 
 function formatRupees(amount: number | undefined) {
   if (amount === undefined || isNaN(amount)) return "₹0.00";
@@ -26,10 +33,31 @@ function formatRupees(amount: number | undefined) {
   }).format(amount);
 }
 
+function formatLeft(ms: number): string {
+  if (ms <= 0) return "0m";
+  const mins = Math.floor(ms / 60000);
+  const h = Math.floor(mins / 60);
+  return h > 0 ? `${h}h ${mins % 60}m` : `${mins}m`;
+}
+
 export default function PaperPage() {
   const qc = useQueryClient();
   const [isCapitalModalOpen, setIsCapitalModalOpen] = useState(false);
   const [newCapitalInput, setNewCapitalInput] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const isEngineStarted = useEngineStore((s) => s.isStarted);
+  const startedAt = useEngineStore((s) => s.startedAt);
+  const engineLoading = useEngineStore((s) => s.loading);
+  const startEngine = useEngineStore((s) => s.start);
+  const stopEngine = useEngineStore((s) => s.stop);
+  const marketClosed = useEngineStore((s) => s.marketClosed);
+  const clearMarketClosed = useEngineStore((s) => s.clearMarketClosed);
 
   const accountQuery = useQuery({
     queryKey: ["paper", "account"],
@@ -46,6 +74,7 @@ export default function PaperPage() {
   const engineQuery = useQuery({
     queryKey: ["engine", "status"],
     queryFn: getEngineStatus,
+    refetchInterval: 10000,
   });
 
   const updateCapitalMutation = useMutation({
@@ -70,6 +99,24 @@ export default function PaperPage() {
   const account = accountQuery.data;
   const history = historyQuery.data ?? [];
   const isMarketOpen = engineQuery.data?.is_market_hours ?? false;
+
+  const opensIn = marketClosed?.next_open_ist
+    ? formatLeft(new Date(marketClosed.next_open_ist).getTime() - nowMs)
+    : "";
+
+  const onStartEngine = async () => {
+    const ok = await startEngine();
+    if (ok) toast.success("AI Paper Trading Engine activated!");
+    else if (!useEngineStore.getState().marketClosed) {
+      toast.error(useEngineStore.getState().error ?? "Could not start trading engine");
+    }
+  };
+
+  const onStopEngine = async () => {
+    const ok = await stopEngine();
+    if (ok) toast.message("AI Paper Trading Engine stopped.");
+    else toast.error("Could not stop engine");
+  };
 
   const handleCapitalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,6 +165,96 @@ export default function PaperPage() {
         </div>
       }
     >
+      {/* AI Paper Trading Engine Control Card */}
+      <Panel className="p-4 border-cyan-500/30 bg-cyan-950/20">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="relative flex h-3 w-3">
+              <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${isEngineStarted ? "bg-emerald-400 opacity-60" : "bg-amber-400 opacity-30"}`} />
+              <span className={`relative inline-flex h-3 w-3 rounded-full ${isEngineStarted ? "bg-emerald-400" : "bg-amber-400"}`} />
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                {isEngineStarted ? "AI Paper Engine Active" : "AI Paper Engine Inactive"}
+                {startedAt && (
+                  <span className="text-xs font-normal text-[var(--muted)]">
+                    since {new Date(startedAt).toLocaleTimeString()}
+                  </span>
+                )}
+              </h2>
+              <p className="text-xs text-[var(--muted)] mt-0.5">
+                {isEngineStarted
+                  ? "Consuming live Upstox market data feed to generate paper trade recommendations."
+                  : "Click Start Trading during live market opening hours (09:15 AM – 03:30 PM IST) to run the 14 AI agents."}
+              </p>
+            </div>
+          </div>
+          <div>
+            {isEngineStarted ? (
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={engineLoading}
+                onClick={onStopEngine}
+                className="flex items-center gap-1.5 cursor-pointer"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+                Stop AI Engine
+              </Button>
+            ) : (
+              <Button
+                id="paper-start-trading-btn"
+                size="sm"
+                disabled={engineLoading}
+                onClick={onStartEngine}
+                className="bg-gradient-to-r from-emerald-500 to-teal-500 font-bold text-black hover:brightness-110 flex items-center gap-1.5 cursor-pointer"
+              >
+                {engineLoading ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 animate-spin" /> Starting…
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4 fill-current" /> Start Trading
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Market-closed rejection warning banner */}
+        {marketClosed && (
+          <div
+            role="alert"
+            className="mt-3 flex items-start gap-3 rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+            <div className="space-y-1 flex-1">
+              <p className="font-semibold text-rose-200">Market is closed right now</p>
+              <p className="text-rose-200/80">
+                Please press the <strong className="text-rose-100">Start Trading</strong> button during market opening hours (
+                <strong className="text-rose-100">09:15 AM to 03:30 PM IST, Monday to Friday</strong>
+                ).
+                {opensIn && (
+                  <>
+                    {" "}
+                    Market opens in <strong className="text-rose-100">{opensIn}</strong>.
+                  </>
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={clearMarketClosed}
+                className="text-[11px] text-rose-300/80 underline underline-offset-2 hover:text-rose-200 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+      </Panel>
+
       {/* Account Metric Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Panel className="p-4 border border-[var(--border)] bg-[var(--card)]">
@@ -145,7 +282,7 @@ export default function PaperPage() {
         </Panel>
 
         <Panel className="p-4 border border-[var(--border)] bg-[var(--card)]">
-          <div className="text-xs font-medium text-[var(--muted)]">Realized P&L</div>
+          <div className="text-xs font-medium text-[var(--muted)]">Realized P&amp;L</div>
           <div
             className={`mt-1 text-2xl font-bold ${
               (account?.total_pnl ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"
@@ -261,4 +398,3 @@ export default function PaperPage() {
     </ModulePage>
   );
 }
-

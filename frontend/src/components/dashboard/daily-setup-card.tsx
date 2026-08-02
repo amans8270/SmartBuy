@@ -313,8 +313,8 @@ export function DailySetupCard() {
             id="start-trading-btn"
             size="lg"
             onClick={onStart}
-            disabled={engineLoading || !tokenValid}
-            className="bg-gradient-to-r from-emerald-500 to-teal-500 font-bold text-black hover:brightness-110"
+            disabled={engineLoading}
+            className="bg-gradient-to-r from-emerald-500 to-teal-500 font-bold text-black hover:brightness-110 cursor-pointer"
           >
             {engineLoading ? (
               <>
@@ -328,8 +328,8 @@ export function DailySetupCard() {
           </Button>
           <p className="text-xs text-[var(--muted)]">
             {tokenValid
-              ? "The system watches the market and asks you before placing anything."
-              : "Add today&rsquo;s key above to continue."}
+              ? "Live Upstox user trading key attached for broker execution. Press to start during market hours."
+              : "Pre-configured live market feed connected for AI Paper Trading. Press to start during market hours."}
           </p>
         </div>
 
@@ -343,9 +343,9 @@ export function DailySetupCard() {
             <div className="space-y-1">
               <p className="text-sm font-semibold text-rose-200">Market is closed right now</p>
               <p className="text-sm text-rose-200/80">
-                Trading can only be started between{" "}
-                <strong className="text-rose-100">9:15 AM and 3:30 PM IST, Monday to Friday</strong>
-                .
+                Please press the <strong className="text-rose-100">Start Trading</strong> button during market opening hours (
+                <strong className="text-rose-100">09:15 AM to 03:30 PM IST, Monday to Friday</strong>
+                ).
                 {opensIn && (
                   <>
                     {" "}
@@ -365,5 +365,6 @@ export function DailySetupCard() {
         )}
       </div>
     </Panel>
+
   );
 }
