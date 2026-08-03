@@ -125,7 +125,7 @@ export async function getRegime(symbol: string, timeframe = "5m") {
 }
 
 export async function getMarketSnapshot(symbol: string) {
-  return apiRequest<Record<string, unknown>>(`/market-data/snapshot?symbol=${encodeURIComponent(symbol)}`);
+  return apiRequest<Record<string, unknown>>(`/market/snapshot?symbol=${encodeURIComponent(symbol)}`);
 }
 
 export interface PaperAccount {

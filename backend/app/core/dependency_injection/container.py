@@ -639,8 +639,17 @@ class Container:
         
         self.broker_market_ws = MarketWebSocketClient(self.settings, self.upstox_rest_client)
         self.broker_portfolio_ws = PortfolioWebSocketClient(self.settings, self.upstox_rest_client)
-        
-        self.broker_health_service = BrokerHealthService(
+
+        from backend.app.modules.market_data.integrations.upstox_feed import UpstoxMarketFeed
+        self.upstox_market_feed = UpstoxMarketFeed(
+            market_ws=self.broker_market_ws,
+            rest_client=self.upstox_rest_client,
+        )
+        # Use Upstox live feed for paper trading & AI recommendations
+        self.market_feed = self.upstox_market_feed
+        self.market_data_service._feed = self.upstox_market_feed
+        self.upstox_market_feed.register_tick_handler(self.market_data_service._on_tick)
+        self.upstox_market_feed.register_option_chain_handler(self.market_data_service._on_option_chain)
             self.upstox_rest_client,
             self.broker_oauth_service,
             self.broker_market_ws,

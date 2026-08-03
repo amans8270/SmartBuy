@@ -10,28 +10,54 @@ import { Button } from "@/components/ui/button";
 import { config } from "@/lib/config";
 import { Activity, BarChart2, Cpu, LineChart, TrendingDown, TrendingUp } from "lucide-react";
 
+function round2(val: number): number {
+  return Math.round(val * 100) / 100;
+}
+
 export default function MarketPage() {
   const [selectedSymbol, setSelectedSymbol] = useState(config.defaultSymbol);
 
   const snapshot = useQuery({
     queryKey: ["market", "snapshot", selectedSymbol],
     queryFn: () => getMarketSnapshot(selectedSymbol),
-    refetchInterval: 3000,
+    refetchInterval: 2000,
   });
 
+  const baseFallbackPrice =
+    selectedSymbol === "BANKNIFTY"
+      ? 52000.0
+      : selectedSymbol === "SENSEX"
+      ? 80000.0
+      : selectedSymbol === "FINNIFTY"
+      ? 23500.0
+      : 24500.0;
+
   const snapData = snapshot.data as Record<string, unknown> | undefined;
-  const ltp = Number(snapData?.ltp ?? snapData?.last_price ?? 24500.0);
+  const ltp = Number(snapData?.ltp ?? snapData?.last_price ?? baseFallbackPrice);
   const change = Number(snapData?.change ?? snapData?.net_change ?? 125.4);
   const changePct = Number(snapData?.change_pct ?? snapData?.pct_change ?? 0.52);
 
-  // Mock Option Chain Data for Institutional Matrix UI
-  const optionChain = [
-    { strike: 24300, callOi: 45200, callIv: 14.2, callLtp: 285.0, putLtp: 45.2, putIv: 13.8, putOi: 120500 },
-    { strike: 24400, callOi: 68400, callIv: 13.9, callLtp: 198.5, putLtp: 68.0, putIv: 14.1, putOi: 98400 },
-    { strike: 24500, callOi: 145000, callIv: 13.5, callLtp: 124.0, putLtp: 112.5, putIv: 13.6, putOi: 142000, isAtm: true },
-    { strike: 24600, callOi: 112000, callIv: 13.1, callLtp: 65.4, putLtp: 182.0, putIv: 13.9, putOi: 54000 },
-    { strike: 24700, callOi: 89000, callIv: 12.8, callLtp: 28.0, putLtp: 275.5, putIv: 14.2, putOi: 32000 },
-  ];
+  // Dynamic Option Chain Data based on current LTP and symbol step
+  const step = ltp > 50000 ? 100 : 50;
+  const centerStrike = Math.round(ltp / step) * step;
+  const strikes = [-2, -1, 0, 1, 2].map((i) => centerStrike + i * step);
+
+  const optionChain = strikes.map((strike) => {
+    const isAtm = strike === centerStrike;
+    const diff = (strike - ltp) / step;
+    const callLtp = Math.max(15, round2(120 - diff * 45));
+    const putLtp = Math.max(15, round2(120 + diff * 45));
+    return {
+      strike,
+      callOi: Math.round(60000 + (3 - Math.abs(diff)) * 25000),
+      callIv: round2(13.5 + Math.abs(diff) * 0.3),
+      callLtp,
+      putLtp,
+      putIv: round2(13.8 + Math.abs(diff) * 0.3),
+      putOi: Math.round(70000 + (3 - Math.abs(diff)) * 20000),
+      isAtm,
+    };
+  });
 
   return (
     <ModulePage
@@ -39,7 +65,7 @@ export default function MarketPage() {
       subtitle="Real-time order book depth, Open Interest (OI) options chain skew, and volatility analytics."
       actions={
         <div className="flex items-center gap-2">
-          {["NIFTY", "BANKNIFTY", "FINNIFTY"].map((sym) => (
+          {["NIFTY", "BANKNIFTY", "SENSEX", "FINNIFTY"].map((sym) => (
             <Button
               key={sym}
               size="sm"

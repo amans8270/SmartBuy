@@ -50,6 +50,8 @@ class MockMarketFeed(BaseMarketFeed):
                     self._prices[upper_sym] = 24500.0
                 elif upper_sym == "BANKNIFTY":
                     self._prices[upper_sym] = 52000.0
+                elif upper_sym == "SENSEX":
+                    self._prices[upper_sym] = 80000.0
                 else:
                     self._prices[upper_sym] = 1000.0
         logger.info("mock_market_feed_subscribed", symbols=symbols)
