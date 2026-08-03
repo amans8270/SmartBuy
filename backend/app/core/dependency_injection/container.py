@@ -650,6 +650,8 @@ class Container:
         self.market_data_service._feed = self.upstox_market_feed
         self.upstox_market_feed.register_tick_handler(self.market_data_service._on_tick)
         self.upstox_market_feed.register_option_chain_handler(self.market_data_service._on_option_chain)
+
+        self.broker_health_service = BrokerHealthService(
             self.upstox_rest_client,
             self.broker_oauth_service,
             self.broker_market_ws,

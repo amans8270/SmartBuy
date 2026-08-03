@@ -100,8 +100,14 @@ class UpstoxRestClient:
         max_retries: int = 3,
         backoff_factor: float = 1.5,
     ) -> Any:
-        """Execute async HTTP requests with retries, exponential backoff, and auth header injection."""
-        url = f"{self._base_url}/{path.lstrip('/')}"
+        clean_path = path.lstrip("/")
+        if clean_path.startswith("http://") or clean_path.startswith("https://"):
+            url = clean_path
+        elif clean_path.startswith("v3/") or clean_path.startswith("v1/"):
+            base_root = self._base_url.split("/v")[0]
+            url = f"{base_root}/{clean_path}"
+        else:
+            url = f"{self._base_url}/{clean_path}"
         req_headers = dict(headers or {})
 
         if requires_auth:

@@ -84,9 +84,9 @@ class MarketWebSocketClient:
         while self._running:
             self._state = "CONNECTING"
             try:
-                # 1. Authorize WebSocket using Analytics Token (long-lived, read-only)
+                # 1. Authorize WebSocket using Upstox V3 Market Data Feed authorize endpoint
                 auth_res = await self._rest_client.analytics_request(
-                    "GET", "feed/market-data-feed/authorize"
+                    "GET", "v3/feed/market-data-feed/authorize"
                 )
                 ws_url = auth_res["data"]["authorizedRedirectUri"]
                 
